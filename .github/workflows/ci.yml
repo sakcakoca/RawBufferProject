@@ -101,7 +101,7 @@ jobs:
           "$GCOV_TOOL" --version | head -n 1
 
           echo "Capturing coverage data with lcov..."
-          lcov --capture --directory build/linux-gcc-debug --gcov-tool "$GCOV_TOOL" --ignore-errors mismatch --output-file "$RAW_COVERAGE_INFO"
+          lcov --capture --directory build/linux-gcc-debug --gcov-tool "$GCOV_TOOL" --ignore-errors mismatch --ignore-errors inconsistent,inconsistent --output-file "$RAW_COVERAGE_INFO"
           
           echo "Filtering coverage data to include only project source files..."
           lcov --ignore-errors unused --extract "$RAW_COVERAGE_INFO" "$ROOT_DIR/include/*" --output-file "$FILTERED_COVERAGE_INFO"
