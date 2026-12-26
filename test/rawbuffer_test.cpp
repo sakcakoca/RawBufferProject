@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <cstring>
 #include <iostream>
 #include <ranges>
 #include <random>
@@ -331,13 +330,13 @@ namespace RawBufferTests
             rawBuffer += Random::get<std::byte>();
         }
 
-        char expectedOutput[1000] = {};
+        std::string expectedOutput;
         for (const auto& data : rawBuffer) {
             char temp[20] = {};
             std::snprintf(temp, sizeof(temp), "0x%02X\t", static_cast<unsigned int>(data));
-            std::strncat(expectedOutput, temp, sizeof(expectedOutput) - std::strlen(expectedOutput) - 1);
+            expectedOutput += temp;
         }
-        std::strncat(expectedOutput, "\n", sizeof(expectedOutput) - std::strlen(expectedOutput) - 1);
+        expectedOutput += '\n';
 
         testing::internal::CaptureStdout();
         std::cout << rawBuffer;
@@ -355,14 +354,13 @@ namespace RawBufferTests
         }
 
         const std::string header = "Header";
-        char expectedOutput[1000] = {};
-        std::snprintf(expectedOutput, sizeof(expectedOutput), "%s:\n", header.c_str());
+        std::string expectedOutput = header + ":\n";
         for (const auto& data : rawBuffer) {
             char temp[20] = {};
             std::snprintf(temp, sizeof(temp), "0x%02X\t", static_cast<unsigned int>(data));
-            std::strncat(expectedOutput, temp, sizeof(expectedOutput) - std::strlen(expectedOutput) - 1);
+            expectedOutput += temp;
         }
-        std::strncat(expectedOutput, "\n", sizeof(expectedOutput) - std::strlen(expectedOutput) - 1);
+        expectedOutput += '\n';
 
         const std::string actualOutput = to_string(rawBuffer, header);
         EXPECT_EQ(actualOutput, expectedOutput);

@@ -1,11 +1,7 @@
 # RawBufferProject
 
 [![CI](https://github.com/sakcakoca/RawBufferProject/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sakcakoca/RawBufferProject/actions/workflows/ci.yml)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=bugs)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
 
 RawBufferProject is a small C++23 header-only utility for storing and
 combining raw byte data, such as data read from TCP, UDP, serial, CAN, or other
