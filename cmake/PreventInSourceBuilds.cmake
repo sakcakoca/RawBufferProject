@@ -1,20 +1,28 @@
-message(STATUS "Source Dir: ${CMAKE_SOURCE_DIR}  Binary Dir: ${CMAKE_BINARY_DIR}")
+# PreventInSourceBuilds.cmake
+# ─────────────────────────────────────────────────────────────────────────────
+# Abort configure if the source and binary directories are the same, even
+# through symlinks. Runs automatically on include.
+# ─────────────────────────────────────────────────────────────────────────────
+include_guard(GLOBAL)
 
-#
-# This function will prevent in-source builds
-function(AssureOutOfSourceBuilds)
-  # make sure the user doesn't play dirty with symlinks
-  get_filename_component(srcdir "${CMAKE_SOURCE_DIR}" REALPATH)
-  get_filename_component(bindir "${CMAKE_BINARY_DIR}" REALPATH)
+function(_prevent_in_source_builds)
+  get_filename_component(_src "${CMAKE_SOURCE_DIR}" REALPATH)
+  get_filename_component(_bin "${CMAKE_BINARY_DIR}" REALPATH)
 
-  # disallow in-source builds
-  if("${srcdir}" STREQUAL "${bindir}")
-    message("######################################################")
-    message("Warning: in-source builds are disabled")
-    message("Please create a separate build directory and run cmake from there")
-    message("######################################################")
-    message(FATAL_ERROR "Quitting configuration")
+  if(_src STREQUAL _bin)
+    message(FATAL_ERROR
+      "\n"
+      "  In-source builds are not allowed.\n"
+      "\n"
+      "  Create a separate build directory and run CMake from there, e.g.:\n"
+      "\n"
+      "    cmake -S . -B build\n"
+      "\n"
+      "  Remove the generated CMakeCache.txt and CMakeFiles/ directory first:\n"
+      "\n"
+      "    rm -rf CMakeCache.txt CMakeFiles/\n"
+    )
   endif()
 endfunction()
 
-assureoutofsourcebuilds()
+_prevent_in_source_builds()

@@ -1,68 +1,96 @@
-
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
-[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=bugs)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
-[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/832fd9eab7d644e9bc3e80ed8408631f)](https://www.codacy.com/gh/sakcakoca/RawBufferProject/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=sakcakoca/RawBufferProject&amp;utm_campaign=Badge_Grade)
-[![codecov](https://codecov.io/gh/sakcakoca/RawBufferProject/branch/master/graph/badge.svg?token=X4W14HNP37)](https://codecov.io/gh/sakcakoca/RawBufferProject)
-<a href="https://scan.coverity.com/projects/sakcakoca-rawbufferproject">
-  <img alt="Coverity Scan Build Status"
-       src="https://scan.coverity.com/projects/23025/badge.svg"/>
-</a>
-
-<!-- Sonar Cloud setup is done with https://sonarcloud.io/projects/create link. It is free for public repos. -->
-
-Platform | CI Status
----------|:---------
-Build and Test on Ubuntu, MacOS, Windows | [![CMake on multiple platforms](https://github.com/sakcakoca/RawBufferProject/actions/workflows/cmake-multi-platform.yml/badge.svg)](https://github.com/sakcakoca/RawBufferProject/actions/workflows/cmake-multi-platform.yml)
-Windows on Appveyor  | [![Windows Build status](https://ci.appveyor.com/api/projects/status/github/sakcakoca/RawBufferProject?branch=master&svg=true)](https://ci.appveyor.com/project/sakcakoca/rawbufferproject)
-<!-- OSX      | [![OSX Build Status](http://badges.herokuapp.com/travis/sakcakoca/RawBufferProject?env=BADGE=OSX&label=build&branch=master)](https://travis-ci.org/sakcakoca/RawBufferProject) -->
-<!-- Linux    | [![Linux Build Status](http://badges.herokuapp.com/travis/sakcakoca/RawBufferProject?env=BADGE=Ubuntu_18.04&label=build&branch=master)](https://travis-ci.org/sakcakoca/RawBufferProject) -->
-
-
 # RawBufferProject
 
-RawBufferProject is a header-only C++ library for managing raw byte data buffers.
-General purpose buffer to store data read from TCP, UDP, SerialChannel, CAN, 1553, etc.
+[![CI](https://github.com/sakcakoca/RawBufferProject/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sakcakoca/RawBufferProject/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=bugs)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
+[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_rawbufferproject&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_rawbufferproject)
 
-## Usage
-
-### Installation
-
-Since this is a header-only library, you only need to include the `RawBuffer.h` header file in your project.
-
-### Getting Started
-
-1. Include the `RawBuffer.h` header file in your project:
-
-```cpp
-#include "RawBuffer.h"
-```
-
-2. Use the RawBuffer class to manage raw byte data:
-
-```cpp
-// Example usage
-RawBuffer buffer;
-
-// Add single byte
-buffer.push_back(0xAB);
-
-// Add multiple bytes from a container
-std::vector<unsigned char> data = {0x01, 0x02, 0x03};
-buffer += data;
-
-// Add bytes from a C-style array
-unsigned char rawArray[] = {0xAA, 0xBB, 0xCC};
-buffer += rawArray;
-
-// Print buffer content
-std::cout << buffer;
-```
+RawBufferProject is a small C++23 header-only utility for storing and
+combining raw byte data, such as data read from TCP, UDP, serial, CAN, or other
+binary interfaces.
 
 ## Features
 
-* Easily manage raw byte data buffers.
-* Supports adding single bytes, containers, and C-style arrays.
-* Iterators for traversal and manipulation of buffer contents.
+- Construct a buffer from one byte, a byte-sized container, or a C-style array.
+- Append bytes, containers, arrays, spans, or another `RawBuffer`.
+- Concatenate buffers with `operator+`.
+- Iterate over buffer contents and compare buffers.
+- Print bytes as hexadecimal or convert the buffer to a string.
+
+## Usage
+
+Include `include/` in your compiler's header search path and include
+`<rawbuffer/rawbuffer.hpp>`. The `RawBuffer` class is in the global namespace.
+The library requires C++23.
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <vector>
+
+#include <rawbuffer/rawbuffer.hpp>
+
+int main()
+{
+    RawBuffer buffer;
+    buffer.push_back(std::byte{0xAB});
+
+    const std::vector<unsigned char> data{0x01, 0x02, 0x03};
+    buffer += data;
+
+    const unsigned char rawArray[]{0xAA, 0xBB, 0xCC};
+    buffer += rawArray;
+
+    std::cout << buffer;
+    std::cout << to_string(buffer, "Packet");
+}
+```
+
+This is a single-header project; copy `include/rawbuffer/rawbuffer.hpp` into
+your project or add this repository's `include/` directory to your include
+paths.
+
+## Build and test
+
+The project uses CMake 3.21+, Ninja, a C++23-capable compiler, and Conan 2.
+Conan installs the dependencies declared in `conanfile.txt` when CMake first
+configures a build directory. If needed, create a default Conan profile first:
+
+```sh
+conan profile detect
+```
+
+Choose a configure preset for your platform and compiler with
+`cmake --list-presets`. For example, on macOS with Clang:
+
+```sh
+cmake --preset macos-clang-debug
+cmake --build --preset macos-clang-debug
+ctest --preset macos-clang-test
+```
+
+The test suite uses GoogleTest and GoogleMock. Doxygen documentation is built
+automatically when Doxygen is installed.
+
+## Static analysis
+
+SonarCloud project settings are in `sonar-project.properties`. The repository
+also includes a root `.clang-tidy` configuration; clang-tidy is not run
+automatically by CMake. After configuring a build, run it with that build's
+compile database, for example:
+
+```sh
+clang-tidy -p build/macos-clang-debug test/rawbuffer_test.cpp
+```
+
+## Project layout
+
+```text
+include/rawbuffer/rawbuffer.hpp  Public RawBuffer header
+test/                            GoogleTest/GoogleMock tests
+cmake/                           CMake helper modules
+conan_profiles/                  Platform-specific Conan profiles
+docs/                            Doxygen configuration and main page
+```

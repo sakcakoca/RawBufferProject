@@ -1,75 +1,134 @@
+# CompilerWarnings.cmake
+# ─────────────────────────────────────────────────────────────────────────────
+# Populate an INTERFACE library target with a comprehensive set of warnings
+# for GCC, Clang (including Apple Clang), and MSVC.
+#
+# Usage:
+#   add_library(project_warnings INTERFACE)
+#   set_project_warnings(project_warnings)
+#   target_link_libraries(my_target PRIVATE project_warnings)
+# ─────────────────────────────────────────────────────────────────────────────
+include_guard(GLOBAL)
+
 function(set_project_warnings project_name)
-  option(WARNINGS_AS_ERRORS "Treat compiler warnings as errors" FALSE)
 
+  option(WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+
+  # ── MSVC ────────────────────────────────────────────────────────────────
   set(MSVC_WARNINGS
-      /W4 # Baseline reasonable warnings
-      /w14242 # 'identifier': conversion from 'type1' to 'type1', possible loss of data
-      /w14254 # 'operator': conversion from 'type1:field_bits' to 'type2:field_bits', possible loss of data
-      /w14263 # 'function': member function does not override any base class virtual member function
-      /w14265 # 'classname': class has virtual functions, but destructor is not virtual instances of this class may not
-              # be destructed correctly
-      /w14287 # 'operator': unsigned/negative constant mismatch
-      /we4289 # nonstandard extension used: 'variable': loop control variable declared in the for-loop is used outside
-              # the for-loop scope
-      /w14296 # 'operator': expression is always 'boolean_value'
-      /w14311 # 'variable': pointer truncation from 'type1' to 'type2'
-      /w14545 # expression before comma evaluates to a function which is missing an argument list
-      /w14546 # function call before comma missing argument list
-      /w14547 # 'operator': operator before comma has no effect; expected operator with side-effect
-      /w14549 # 'operator': operator before comma has no effect; did you intend 'operator'?
-      /w14555 # expression has no effect; expected expression with side- effect
-      /w14619 # pragma warning: there is no warning number 'number'
-      /w14640 # Enable warning on thread un-safe static member initialization
-      /w14826 # Conversion from 'type1' to 'type_2' is sign-extended. This may cause unexpected runtime behavior.
-      /w14905 # wide string literal cast to 'LPSTR'
-      /w14906 # string literal cast to 'LPWSTR'
-      /w14928 # illegal copy-initialization; more than one user-defined conversion has been implicitly applied
-      /permissive- # standards conformance mode for MSVC compiler.
+    /W4                 # High baseline warning level
+    /permissive-        # Standards-conformance mode
+
+    # Specific useful warnings promoted to higher severity
+    /w14242   # Narrowing conversion
+    /w14254   # Bitfield conversion
+    /w14263   # Member function does not override base virtual
+    /w14265   # Class has virtual functions but non-virtual destructor
+    /w14287   # Unsigned / negative constant mismatch
+    /we4289   # Loop variable used outside for-loop scope
+    /w14296   # Expression is always true/false
+    /w14311   # Pointer truncation
+    /w14545   # Expression before comma missing argument list
+    /w14546   # Function call before comma missing argument list
+    /w14547   # Operator before comma has no effect
+    /w14549   # Operator before comma has no effect
+    /w14555   # Expression has no effect
+    /w14619   # Unknown pragma warning number
+    /w14640   # Thread-unsafe static initialisation
+    /w14826   # Sign-extended conversion
+    /w14905   # Wide string literal cast to LPSTR
+    /w14906   # String literal cast to LPWSTR
+    /w14928   # Illegal copy-initialisation with multiple conversions
+
+    # Security & quality
+    /w14388   # Signed/unsigned comparison
+    /w14365   # Signed/unsigned conversion in return
+    /w15038   # Member initialiser order
+    /w14868   # Left-to-right evaluation order not enforced in braced init
+    /w15204   # Virtual function has non-virtual destructor
+    /w15219   # Implicit conversion from integer to float
+    /w15220   # Implicit conversion of unsigned to signed
   )
 
+  # ── Clang / Apple Clang ─────────────────────────────────────────────────
   set(CLANG_WARNINGS
-      -Wall
-      -Wextra # reasonable and standard
-      -Wshadow # warn the user if a variable declaration shadows one from a parent context
-      -Wnon-virtual-dtor # warn the user if a class with virtual functions has a non-virtual destructor. This helps
-                         # catch hard to track down memory errors
-      -Wold-style-cast # warn for c-style casts
-      -Wcast-align # warn for potential performance problem casts
-      -Wunused # warn on anything being unused
-      -Woverloaded-virtual # warn if you overload (not override) a virtual function
-      -Wpedantic # warn if non-standard C++ is used
-      -Wconversion # warn on type conversions that may lose data
-      -Wsign-conversion # warn on sign conversions
-      -Wnull-dereference # warn if a null dereference is detected
-      -Wdouble-promotion # warn if float is implicit promoted to double
-      -Wformat=2 # warn on security issues around functions that format output (ie printf)
+    -Wall
+    -Wextra
+    -Wpedantic
+
+    # Correctness
+    -Wshadow
+    -Wnon-virtual-dtor
+    -Woverloaded-virtual
+    -Wnull-dereference
+    -Wreturn-type
+    -Wimplicit-fallthrough
+
+    # Security / undefined behaviour
+    -Wformat=2
+    -Wformat-security
+    -Warray-bounds
+    -Wvla
+
+    # Conversions
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wfloat-equal
+
+    # Style / quality
+    -Wold-style-cast
+    -Wcast-align
+    -Wunused
+    -Wextra-semi
+    -Wzero-as-null-pointer-constant
+    -Wdeprecated
+
+    # Disabled for C++23 compatibility
+    # -Wno-c++98-compat
   )
 
-  if(WARNINGS_AS_ERRORS)
-    set(CLANG_WARNINGS ${CLANG_WARNINGS} -Werror)
-    set(MSVC_WARNINGS ${MSVC_WARNINGS} /WX)
-  endif()
-
+  # ── GCC (inherits Clang set + GCC-specific additions) ───────────────────
   set(GCC_WARNINGS
-      ${CLANG_WARNINGS}
-      -Wmisleading-indentation # warn if indentation implies blocks where blocks do not exist
-      -Wduplicated-cond # warn if if / else chain has duplicated conditions
-      -Wduplicated-branches # warn if if / else branches have duplicated code
-      -Wlogical-op # warn about logical operations being used where bitwise were probably wanted
-      -Wuseless-cast # warn if you perform a cast to the same type
+    ${CLANG_WARNINGS}
+
+    # GCC-only diagnostics
+    -Wmisleading-indentation
+    -Wduplicated-cond
+    -Wduplicated-branches
+    -Wlogical-op
+    -Wuseless-cast
+    -Wcast-qual
+    -Wredundant-decls
+    -Wsuggest-override
+    -Wstrict-overflow=2
+    -Wstringop-overflow=4
+    -Wstack-usage=8192
   )
 
- 
-  if(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
-    set(PROJECT_WARNINGS ${CLANG_WARNINGS})
-  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set(PROJECT_WARNINGS ${GCC_WARNINGS})
-  elseif(MSVC)
-    set(PROJECT_WARNINGS ${MSVC_WARNINGS})
-  else()
-    message(AUTHOR_WARNING "No compiler warnings set for '${CMAKE_CXX_COMPILER_ID}' compiler.")
+  # ── -Werror handling ────────────────────────────────────────────────────
+  if(WARNINGS_AS_ERRORS)
+    list(APPEND MSVC_WARNINGS  /WX)
+    list(APPEND CLANG_WARNINGS -Werror)
+    list(APPEND GCC_WARNINGS   -Werror)
   endif()
-  message(STATUS "Warnings: ${PROJECT_WARNINGS}")
-  target_compile_options(${project_name} INTERFACE ${PROJECT_WARNINGS})
 
+  # ── Pick the right set ─────────────────────────────────────────────────
+  if(MSVC)
+    set(_warnings ${MSVC_WARNINGS})
+  elseif(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
+    # Clang-only warnings (not supported by GCC)
+    list(APPEND CLANG_WARNINGS -Wimplicit-int-conversion)
+    set(_warnings ${CLANG_WARNINGS})
+  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set(_warnings ${GCC_WARNINGS})
+  else()
+    message(AUTHOR_WARNING
+      "No compiler warnings configured for '${CMAKE_CXX_COMPILER_ID}'")
+    return()
+  endif()
+
+  target_compile_options(${project_name} INTERFACE ${_warnings})
+
+  message(STATUS "Compiler warnings applied to ${project_name}")
 endfunction()

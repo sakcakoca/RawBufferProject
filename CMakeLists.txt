@@ -1,44 +1,93 @@
-﻿# CMakeList.txt : Top-level CMake project file, do global configuration
-# and include sub-projects here.
-#
-cmake_minimum_required (VERSION 3.14)
-project ("RawBufferProject")
+cmake_minimum_required(VERSION 3.21)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# set standard project settings
+# Set standard project settings
 include(cmake/StandardProjectSettings.cmake)
 include(cmake/PreventInSourceBuilds.cmake)
 
+# Conan 2 integration (runs conan install before project() when needed)
+include(cmake/ExecuteConanInstall.cmake)
 
-# allow for static analysis options
-include(cmake/StaticAnalyzers.cmake)
+# Project identity and version.
+project(
+  Rawbufferproject
+  VERSION 0.1
+  DESCRIPTION "Header-only C++23 raw byte buffer library"
+  LANGUAGES CXX)
 
-# enable doxygen
-include(cmake/Doxygen.cmake)
-enable_doxygen()
+# Only do these if this is the main project, and not if it is included through add_subdirectory
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
 
-# Link this 'library' to use the warnings specified in CompilerWarnings.cmake
-add_library(project_warnings INTERFACE)
-# standard compiler warnings
-include(cmake/CompilerWarnings.cmake)
-set_project_warnings(project_warnings)
+  set(CMAKE_CXX_STANDARD 23)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+  set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Link this 'library' to set the c++ standard / compile-time options requested
-add_library(project_options INTERFACE)
-# sanitizer and code coverage options if supported by compiler
-include(cmake/Sanitizers.cmake)
-enable_sanitizers(project_options)
+  # IPO / LTO (must be after project() so the compiler is known)
+  enable_ipo()
 
+  # Compiler warnings
+  add_library(project_warnings INTERFACE)
+  include(cmake/CompilerWarnings.cmake)
+  set_project_warnings(project_warnings)
 
-#Add Header Only Libraries and Directories
-add_library(RawBufferHeaderOnly INTERFACE)
-target_include_directories(RawBufferHeaderOnly INTERFACE .)
+  # Sanitizers — applied globally so every target in the build is consistent.
+  # Controlled via CMake presets / cache variables (e.g. ENABLE_SANITIZER_ADDRESS).
+  include(cmake/Sanitizers.cmake)
+  enable_sanitizers_global()
 
-# Include sub-projects.
-add_subdirectory("RawBufferHeaderOnly")
+  # IDE folder support
+  set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
-# Enable testing before including test-project.
-enable_testing()
-add_subdirectory("RawBufferTests")
+  # Testing
+  include(CTest)
+
+  # Coverage (opt-in, GCC/Clang only — not supported on MSVC)
+  option(ENABLE_COVERAGE "Enable code-coverage instrumentation (--coverage)" OFF)
+  if(ENABLE_COVERAGE AND NOT MSVC)
+    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+      add_link_options(-fprofile-instr-generate)
+    elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+      add_compile_options(--coverage)
+      add_link_options(--coverage)
+    endif()
+  endif()
+
+  # Valgrind / CTest memcheck
+  find_program(MEMORYCHECK_COMMAND NAMES valgrind)
+  if(MEMORYCHECK_COMMAND)
+    set(MEMORYCHECK_COMMAND_OPTIONS
+      "--trace-children=yes --leak-check=full --show-reachable=yes --error-exitcode=1"
+      CACHE STRING "Valgrind options for ctest -T memcheck")
+    message(STATUS "Valgrind found: ${MEMORYCHECK_COMMAND}")
+  endif()
+
+  # Doxygen
+  find_package(Doxygen)
+  if(Doxygen_FOUND)
+    add_subdirectory(docs)
+  else()
+    message(STATUS "Doxygen not found, not building docs")
+  endif()
+
+  # PVS-Studio static analysis (creates a 'pvs_analysis' build target)
+  include(cmake/FindPVSExecutable.cmake)
+  find_PVS_executable(PVS_FOUND)
+  if(PVS_FOUND)
+    include(cmake/ExecutePVSAnalyzer.cmake)
+    add_pvs_analysis_target()
+  else()
+    message(STATUS "PVS Studio not found, not creating pvs_analysis target")
+  endif()
+
+  # Print a diagnostic banner with all detected tool versions
+  include(cmake/PrintToolVersions.cmake)
+  print_tool_versions()
+
+endif()
+
+# Build tests for the top-level project or when explicitly enabled by a parent.
+if((CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR RAWBUFFERPROJECT_BUILD_TESTING)
+   AND BUILD_TESTING)
+  add_subdirectory(test)
+endif()

@@ -1,0 +1,6 @@
+# Conan 2 profile: Windows MSVC baseline
+# Compiler, version, runtime, and executable selections are owned by CMake presets.
+
+[settings]
+os=Windows
+arch=x86_64
