@@ -6,7 +6,7 @@
 #   2. valgrind      — plain debug builds + ctest memcheck (Linux only)
 #   3. leaks         — plain debug builds + leaks check (macOS only)
 #   4. sanitizers    — sanitizer-enabled tests (platform-dependent)
-#   5. static-analysis — PVS-Studio + cppcheck (Linux only)
+#   5. static-analysis — PVS-Studio + cppcheck + SonarCloud (Linux only)
 # ─────────────────────────────────────────────────────────────────────────────
 name: CI
 
@@ -663,3 +663,59 @@ jobs:
             build/linux-gcc-debug/static-analysis/pvs_html
           if-no-files-found: ignore
           retention-days: 14
+
+  static-analysis-sonar-linux:
+    name: "Static Analysis · SonarCloud"
+    needs: [test-linux, test-linux-coverage]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      BUILD_WRAPPER_OUT_DIR: build/linux-gcc-debug/static-analysis/sonar/build-wrapper
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare Sonar build prerequisites
+        run: |
+          mkdir -p build/linux-gcc-debug/static-analysis/sonar
+          sudo apt-get update
+          sudo apt-get install -y ninja-build gcovr wget gnupg lsb-release software-properties-common
+
+          bash .github/workflows/install_gcc.sh "${{ env.GCC_VERSION }}"
+
+          pip install conan
+          conan profile detect
+
+          cmake --preset linux-gcc-debug -DENABLE_COVERAGE=ON
+
+      - name: Install Build Wrapper
+        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6
+
+      - name: Build with Sonar Build Wrapper
+        run: |
+          build-wrapper-linux-x86-64 --out-dir "${{ env.BUILD_WRAPPER_OUT_DIR }}" \
+            cmake --build --preset linux-gcc-debug --target all
+          cp build/linux-gcc-debug/compile_commands.json "${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json"
+
+      - name: Run tests for coverage
+        run: |
+          find build/linux-gcc-debug -name '*.gcda' -delete
+          ctest --preset linux-gcc-test
+
+      - name: Generate Sonar coverage report
+        run: |
+          gcovr \
+            --root "$(pwd)" \
+            --filter "$(pwd)/include" \
+            --gcov-executable gcov \
+            --sonarqube build/linux-gcc-debug/static-analysis/sonar/sonar-coverage.xml \
+            build/linux-gcc-debug
+
+      - name: SonarQube Cloud Scan
+        uses: SonarSource/sonarqube-scan-action@v6
+        with:
+          args: >
+            --define sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json
+            --define sonar.coverageReportPaths=build/linux-gcc-debug/static-analysis/sonar/sonar-coverage.xml
