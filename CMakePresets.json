@@ -154,7 +154,7 @@
       "environment": {
         "CONAN_HOST_PROFILE": "${sourceDir}/conan_profiles/win-msvc",
         "CONAN_SETTING_COMPILER": "msvc",
-        "CONAN_SETTING_COMPILER_VERSION": "194",
+        "CONAN_SETTING_COMPILER_VERSION": "195",
         "CONAN_SETTING_COMPILER_RUNTIME": "dynamic",
         "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"cl\", \"cpp\": \"cl\"}"
       }
