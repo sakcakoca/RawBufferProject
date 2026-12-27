@@ -587,8 +587,14 @@ jobs:
       - name: Install PVS-Studio
         if: steps.pvs-license.outputs.skip != 'true'
         run: |
-          wget -q -O - https://files.pvs-studio.com/etc/pubkey.txt | sudo apt-key add -
-          sudo wget -q -O /etc/apt/sources.list.d/viva64.list https://files.pvs-studio.com/etc/viva64.list
+          set -o pipefail
+          sudo install -d -m 0755 /etc/apt/keyrings
+          wget -q -O - https://files.pvs-studio.com/etc/pubkey.txt \
+            | gpg --dearmor \
+            | sudo tee /etc/apt/keyrings/viva64.gpg > /dev/null
+          sudo chmod 0644 /etc/apt/keyrings/viva64.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/viva64.gpg] https://files.pvs-studio.com/deb viva64-release pvs-studio" \
+            | sudo tee /etc/apt/sources.list.d/viva64.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y pvs-studio
 
