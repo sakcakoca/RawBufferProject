@@ -18,8 +18,8 @@ on:
   workflow_dispatch:
 
 env:
-  GCC_VERSION: "15"
-  CLANG_VERSION: "22"
+  GCC_VERSION: "16"
+  CLANG_VERSION: "23"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 1: Plain tests (no sanitizers)

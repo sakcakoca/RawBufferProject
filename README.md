@@ -74,6 +74,22 @@ ctest --preset macos-clang-test
 The test suite uses GoogleTest and GoogleMock. Doxygen documentation is built
 automatically when Doxygen is installed.
 
+## CI reports and artifacts
+
+To download reports, open **Actions → CI → select a run → Artifacts**. Artifacts
+are retained for 14 days; download and unzip an HTML artifact, then open its
+`index.html`.
+
+| Artifact | Contents |
+| --- | --- |
+| `coverage-html-linux-gcc-<run number>` | HTML coverage report for public headers |
+| `doxygen-html-<run number>` | Generated API documentation |
+| `static-analysis-cppcheck-<run number>` | Cppcheck XML, diagnostics, and text report |
+| `static-analysis-pvs-<run number>` | PVS-Studio reports, or a note if analysis was skipped |
+
+SonarCloud analysis and coverage are available on the SonarCloud project page,
+not as a downloadable CI artifact.
+
 ## Static analysis
 
 SonarCloud project settings are in `sonar-project.properties`. The repository

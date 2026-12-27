@@ -25,7 +25,7 @@ conan install . --output-folder=build/linux-gcc-debug \
   -pr:h conan_profiles/linux \
   -s:h build_type=Debug \
   -s:h compiler=gcc \
-  -s:h compiler.version=15 \
+  -s:h compiler.version=16 \
   -s:h compiler.libcxx=libstdc++11
 ```
 

@@ -39,7 +39,7 @@
       "environment": {
         "CONAN_HOST_PROFILE": "${sourceDir}/conan_profiles/linux",
         "CONAN_SETTING_COMPILER": "gcc",
-        "CONAN_SETTING_COMPILER_VERSION": "15",
+        "CONAN_SETTING_COMPILER_VERSION": "16",
         "CONAN_SETTING_COMPILER_LIBCXX": "libstdc++11",
         "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"gcc\", \"cpp\": \"g++\"}"
       }
@@ -56,7 +56,7 @@
       "environment": {
         "CONAN_HOST_PROFILE": "${sourceDir}/conan_profiles/linux",
         "CONAN_SETTING_COMPILER": "clang",
-        "CONAN_SETTING_COMPILER_VERSION": "22",
+        "CONAN_SETTING_COMPILER_VERSION": "23",
         "CONAN_SETTING_COMPILER_LIBCXX": "libstdc++11",
         "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"clang\", \"cpp\": \"clang++\"}"
       }
@@ -67,16 +67,16 @@
       "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "/opt/homebrew/bin/gcc-15",
-        "CMAKE_CXX_COMPILER": "/opt/homebrew/bin/g++-15",
+        "CMAKE_C_COMPILER": "/opt/homebrew/bin/gcc-16",
+        "CMAKE_CXX_COMPILER": "/opt/homebrew/bin/g++-16",
         "CMAKE_OSX_SYSROOT": "/Library/Developer/CommandLineTools/SDKs/MacOSX15.sdk"
       },
       "environment": {
         "CONAN_HOST_PROFILE": "${sourceDir}/conan_profiles/macos",
         "CONAN_SETTING_COMPILER": "gcc",
-        "CONAN_SETTING_COMPILER_VERSION": "15",
+        "CONAN_SETTING_COMPILER_VERSION": "16",
         "CONAN_SETTING_COMPILER_LIBCXX": "libstdc++11",
-        "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"/opt/homebrew/bin/gcc-15\", \"cpp\": \"/opt/homebrew/bin/g++-15\"}",
+        "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"/opt/homebrew/bin/gcc-16\", \"cpp\": \"/opt/homebrew/bin/g++-16\"}",
         "CONAN_CONF_APPLE_SDK_PATH": "/Library/Developer/CommandLineTools/SDKs/MacOSX15.sdk"
       }
     },
@@ -92,7 +92,7 @@
       "environment": {
         "CONAN_HOST_PROFILE": "${sourceDir}/conan_profiles/macos",
         "CONAN_SETTING_COMPILER": "clang",
-        "CONAN_SETTING_COMPILER_VERSION": "22",
+        "CONAN_SETTING_COMPILER_VERSION": "23",
         "CONAN_SETTING_COMPILER_LIBCXX": "libc++",
         "CONAN_CONF_COMPILER_EXECUTABLES": "{\"c\": \"/opt/homebrew/opt/llvm/bin/clang\", \"cpp\": \"/opt/homebrew/opt/llvm/bin/clang++\"}"
       }
