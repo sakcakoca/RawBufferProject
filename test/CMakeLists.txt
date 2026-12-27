@@ -5,7 +5,10 @@ find_package(GTest REQUIRED COMPONENTS gtest gmock gtest_main gmock_main)
 
 # Tests need to be added as executables first
 set(TEST_EXECUTABLE_NAME "RawbufferTest")
-add_executable(${TEST_EXECUTABLE_NAME} rawbuffer_test.cpp)
+add_executable(${TEST_EXECUTABLE_NAME}
+  rawbuffer_test.cpp
+  rawbuffer_format_test.cpp
+)
 
 target_compile_features(${TEST_EXECUTABLE_NAME} PRIVATE cxx_std_23)
 

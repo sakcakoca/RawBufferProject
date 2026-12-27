@@ -1,15 +1,11 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cstdio>
 #include <cstddef>
-#include <format>
-#include <iostream>
 #include <random>
 #include <ranges>
 #include <span>
 #include <sstream>
-#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -430,77 +426,4 @@ namespace
         EXPECT_EQ(buffer1, buffer2);
     }
 
-    /// @brief Verifies the hexadecimal representation written to a stream.
-    TEST_F(RawBufferFixture, StreamsBuffer)
-    {
-        constexpr size_t size = 30;
-        for (size_t i = 0; i < size; i++)
-        {
-            rawBuffer += Random::get<std::byte>();
-        }
-
-        std::string expectedOutput;
-        for (const auto& data : rawBuffer) {
-            char temp[20] = {};
-            const int written = std::snprintf(
-                temp, sizeof(temp), "0x%02X\t", static_cast<unsigned int>(data));
-            ASSERT_GE(written, 0);
-            ASSERT_LT(static_cast<std::size_t>(written), sizeof(temp));
-            expectedOutput.append(temp, static_cast<std::size_t>(written));
-        }
-        expectedOutput += '\n';
-
-        testing::internal::CaptureStdout();
-        std::cout << rawBuffer;
-        const std::string actualOutput = testing::internal::GetCapturedStdout();
-        EXPECT_EQ(actualOutput, expectedOutput);
-    }
-
-    /// @brief Verifies string conversion with a header.
-    TEST_F(RawBufferFixture, ConvertsBufferToString)
-    {
-        constexpr size_t size = 30;
-        for (size_t i = 0; i < size; i++)
-        {
-            rawBuffer += Random::get<std::byte>();
-        }
-
-        const std::string header = "Header";
-        std::string expectedOutput = header + ":\n";
-        for (const auto& data : rawBuffer) {
-            char temp[20] = {};
-            const int written = std::snprintf(
-                temp, sizeof(temp), "0x%02X\t", static_cast<unsigned int>(data));
-            ASSERT_GE(written, 0);
-            ASSERT_LT(static_cast<std::size_t>(written), sizeof(temp));
-            expectedOutput.append(temp, static_cast<std::size_t>(written));
-        }
-        expectedOutput += '\n';
-
-        const std::string actualOutput = to_string(rawBuffer, header);
-        EXPECT_EQ(actualOutput, expectedOutput);
-    }
-
-    /// @brief Verifies string conversion of an empty buffer without a header.
-    TEST_F(RawBufferFixture, ConvertsEmptyBufferToStringWithoutHeader)
-    {
-        EXPECT_EQ(to_string(rawBuffer), "\n");
-    }
-
-    /// @brief Verifies formatting a buffer with std::format.
-    TEST_F(RawBufferFixture, FormatsBufferWithStdFormat)
-    {
-        rawBuffer += static_cast<std::byte>(0x01);
-        rawBuffer += static_cast<std::byte>(0xAB);
-
-        EXPECT_EQ(std::format("{}", rawBuffer), "0x01\t0xAB\t\n");
-    }
-
-    /// @brief Verifies that formatting rejects a non-empty runtime format specifier.
-    TEST_F(RawBufferFixture, RejectsUnsupportedFormatSpecifier)
-    {
-        EXPECT_THROW(
-            static_cast<void>(std::vformat("{:x}", std::make_format_args(rawBuffer))),
-            std::format_error);
-    }
 } // namespace
