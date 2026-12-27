@@ -60,6 +60,8 @@ namespace
     }
 
     static_assert(supports_constant_evaluation());
+    static_assert(std::ranges::contiguous_range<RawBuffer>);
+    static_assert(std::ranges::contiguous_range<const RawBuffer>);
 } // namespace
 
 namespace
@@ -94,9 +96,11 @@ namespace
 
         rawBuffer.push_back(std::byte{0xAB});
         EXPECT_EQ(rawBuffer.data()[0], std::byte{0xAB});
+        rawBuffer.data()[0] = std::byte{0xCD};
+        EXPECT_EQ(rawBuffer.data()[0], std::byte{0xCD});
 
         const RawBuffer& constBuffer = rawBuffer;
-        EXPECT_EQ(constBuffer.data()[0], std::byte{0xAB});
+        EXPECT_EQ(constBuffer.data()[0], std::byte{0xCD});
     }
 
     /// @brief Verifies construction from a std::byte value.
