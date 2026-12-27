@@ -1,220 +1,235 @@
-#pragma once
+#ifndef RAWBUFFERPROJECT_INCLUDE_RAW_BUFFER_RAW_BUFFER_HPP
+#define RAWBUFFERPROJECT_INCLUDE_RAW_BUFFER_RAW_BUFFER_HPP
 
-#include <algorithm>
 #include <cstddef>
 #include <format>
-#include <iterator>
+#include <memory>
 #include <ostream>
-#include <span>
-#include <sstream>
+#include <ranges>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
-/// @brief Concept to ensure that the type T is one byte in size.
+/// @brief Requires a type to occupy exactly one byte.
 template <typename T>
-concept OneByteData = sizeof(T) == 1;
+concept OneByteData = sizeof(T) == 1
+    && requires(T value) {
+        static_cast<std::byte>(value);
+    };
 
+/// @brief Requires an input range whose elements each occupy one byte.
 template <typename T>
-concept SpanConstructible = requires(T container) {
-    std::span{container};
-};
+concept OneByteRange = std::ranges::input_range<T>
+    && OneByteData<std::ranges::range_value_t<T>>
+    && requires(const std::ranges::range_reference_t<T>& value) {
+        static_cast<std::byte>(value);
+    };
 
-/// @brief A class representing a buffer for raw byte data.
+/// @brief Stores, appends, compares, and formats raw byte data.
 class RawBuffer
 {
 public:
-    using InternalBufferType = std::vector<std::byte>; ///< Type alias for the internal buffer type.
-    using value_type = std::byte; ///< Type alias for value type used in iterators.
-    using iterator = InternalBufferType::iterator; ///< Iterator type for mutable access.
-    using const_iterator = InternalBufferType::const_iterator; ///< Iterator type for constant access.
+    /// @brief Storage type used internally by RawBuffer.
+    using InternalBufferType = std::vector<std::byte>;
+    /// @brief Element type exposed by RawBuffer iterators.
+    using value_type = std::byte;
+    /// @brief Mutable iterator type.
+    using iterator = InternalBufferType::iterator;
+    /// @brief Read-only iterator type.
+    using const_iterator = InternalBufferType::const_iterator;
 
-    /// @brief Default constructor for RawBuffer.
-    /// Initializes the buffer with a reserved size.
-    RawBuffer()
+    /// @brief Constructs an empty buffer with an initial capacity reservation.
+    constexpr RawBuffer()
     {
         buffer.reserve(INITIAL_SIZE_OF_BUFFER);
     }
 
-    /// @brief Constructor for initializing with a single byte of data.
-    /// @param data The single byte of data to initialize the buffer with.
-    explicit RawBuffer(OneByteData auto data) {
-        buffer.reserve(INITIAL_SIZE_OF_BUFFER);
+    /// @brief Constructs a buffer containing one byte.
+    /// @param data The one-byte value to store.
+    constexpr explicit RawBuffer(OneByteData auto data) : RawBuffer()
+    {
         *this += data;
     }
 
-    /// @brief Constructor for initializing with data from a container.
-    /// @tparam T The type of the container.
-    /// @param container The container with data to initialize the buffer with.
+    /// @brief Constructs a buffer from a range of one-byte values.
+    /// @tparam T The input range type.
+    /// @param range The range whose elements are copied into the buffer.
     template <typename T>
-    explicit RawBuffer(const T& container) requires OneByteData<typename decltype(std::span{ container })::value_type>
+    constexpr explicit RawBuffer(T&& range)
+        requires OneByteRange<T>
+        : RawBuffer()
     {
-        buffer.reserve(INITIAL_SIZE_OF_BUFFER);
-        *this += container;
+        append_range(std::forward<T>(range));
     }
 
-    template <typename T, std::size_t N>
-    explicit RawBuffer(T(& rawArray)[N]) requires OneByteData<T>
+    /// @brief Appends one byte to the buffer.
+    /// @param data The one-byte value to append.
+    constexpr void push_back(OneByteData auto data)
     {
-        buffer.reserve(INITIAL_SIZE_OF_BUFFER);
-        *this += rawArray;
+        buffer.push_back(static_cast<value_type>(data));
     }
 
-    /// @brief Adds a single byte of data to the buffer.
-    /// @param data The data to be added.
-    void push_back(OneByteData auto data)
+    /// @brief Appends a range of one-byte data to the buffer.
+    /// @tparam T The input range type.
+    /// @param range The range whose elements are converted to std::byte and appended.
+    /// @pre The range must not alias the internal storage through a view. Passing this buffer itself is supported.
+    template <typename T>
+    constexpr void append_range(T&& range) requires OneByteRange<T>
     {
-        buffer.push_back(static_cast<std::byte>(data));
+        if constexpr (std::is_same_v<std::remove_cvref_t<T>, RawBuffer>) {
+            if (std::addressof(range) == this) {
+                const InternalBufferType snapshot(buffer);
+                buffer.append_range(snapshot);
+                return;
+            }
+        }
+
+        buffer.append_range(std::forward<T>(range)
+            | std::views::transform([](const auto& value) {
+                return static_cast<value_type>(value);
+            }));
     }
 
-    /// @brief Clears the content of the buffer.
-    void clear()
+    /// @brief Removes all bytes while retaining the buffer's capacity.
+    constexpr void clear()
     {
         buffer.clear();
     }
 
-    /// @brief Gets the current size of the buffer.
-    /// @return The size of the buffer.
-    [[nodiscard]] std::size_t size() const
+    /// @brief Returns the number of stored bytes.
+    /// @return The current number of bytes.
+    [[nodiscard]] constexpr std::size_t size() const
     {
         return buffer.size();
     }
 
-    /// @brief Gets the capacity of the buffer.
-    /// @return The capacity of the buffer.
-    [[nodiscard]] std::size_t capacity() const
+    /// @brief Returns the buffer's allocated capacity.
+    /// @return The number of bytes that can be stored without reallocation.
+    [[nodiscard]] constexpr std::size_t capacity() const
     {
         return buffer.capacity();
     }
 
-    /// @brief Gets the internal buffer.
-    /// @return A constant reference to the internal buffer.
-    [[nodiscard]] const InternalBufferType& getInternalBuffer() const
+    /// @brief Provides read-only access to the underlying byte vector.
+    /// @return A constant reference to the internal vector.
+    [[nodiscard]] constexpr const InternalBufferType& getInternalBuffer() const
     {
         return buffer;
     }
 
-    /// @brief Returns an iterator to the beginning of the buffer.
-    /// @return An iterator to the beginning of the buffer.
-    iterator begin() {
-        return buffer.begin();
+    /// @brief Returns an iterator to the first byte, preserving the object's constness.
+    /// @return A mutable or constant iterator, depending on the object.
+    [[nodiscard]] constexpr auto begin(this auto&& self) {
+        return self.buffer.begin();
     }
 
-    /// @brief Returns an iterator to the end of the buffer.
-    /// @return An iterator to the end of the buffer.
-    iterator end() {
-        return buffer.end();
+    /// @brief Returns an iterator past the last byte, preserving the object's constness.
+    /// @return A mutable or constant iterator, depending on the object.
+    [[nodiscard]] constexpr auto end(this auto&& self) {
+        return self.buffer.end();
     }
 
-    /// @brief Returns a constant iterator to the beginning of the buffer.
-    /// @return A constant iterator to the beginning of the buffer.
-    [[nodiscard]] const_iterator begin() const {
-        return buffer.begin();
-    }
-
-    /// @brief Returns a constant iterator to the end of the buffer.
-    /// @return A constant iterator to the end of the buffer.
-    [[nodiscard]] const_iterator end() const {
-        return buffer.end();
-    }
-
-    /// @brief Spaceship operator for comparing RawBuffer objects.
-    /// @param other The RawBuffer object to compare with.
-    /// @return A comparison result.
-    auto operator<=>(const RawBuffer& other) const = default;
+    /// @brief Compares buffers lexicographically by their byte contents.
+    /// @param other The buffer to compare with.
+    /// @return The three-way comparison result.
+    constexpr auto operator<=>(const RawBuffer& other) const = default;
 
 private:
-    static constexpr std::size_t INITIAL_SIZE_OF_BUFFER = 128; ///< Initial size of the buffer.
-    InternalBufferType buffer; ///< Vector to store the raw byte data.
+    static constexpr std::size_t INITIAL_SIZE_OF_BUFFER = 128; ///< Capacity reserved by constructors.
+    InternalBufferType buffer; ///< Stored bytes.
 };
 
-/// @brief Adds a single byte of data to the buffer.
-/// @param lhs The left-hand side RawBuffer.
-/// @param data The data to be added.
-/// @return Reference to the modified RawBuffer object.
-RawBuffer& operator+=(RawBuffer& lhs, OneByteData auto data)
+/// @brief Appends one byte to a buffer.
+/// @param lhs The buffer to modify.
+/// @param data The one-byte value to append.
+/// @return A reference to the modified buffer.
+constexpr RawBuffer& operator+=(RawBuffer& lhs, OneByteData auto data)
 {
     lhs.push_back(data);
     return lhs;
 }
 
-/// @brief Adds a container of one-byte data to the buffer.
-/// @param lhs The left-hand side RawBuffer.
-/// @tparam ContainerT The type of the container.
-/// @param container The container with data to be added.
-/// @return Reference to the modified RawBuffer object.
+/// @brief Appends a range of one-byte values to a buffer.
+/// @param lhs The buffer to modify.
+/// @tparam ContainerT The input range type.
+/// @param container The range whose elements are appended.
+/// @return A reference to the modified buffer.
 template <typename ContainerT>
-RawBuffer& operator+=(RawBuffer& lhs, const ContainerT& container)
-    requires OneByteData<typename ContainerT::value_type> && SpanConstructible<ContainerT>
+constexpr RawBuffer& operator+=(RawBuffer& lhs, const ContainerT& container)
+    requires OneByteRange<const ContainerT&>
 {
-    // Copy elements from the container to the RawBuffer
-    std::ranges::transform(container, std::back_inserter(lhs), [](typename ContainerT::value_type val) {
-        return static_cast<std::byte>(val);
-    });
-
+    lhs.append_range(container);
     return lhs;
 }
 
-/// @brief Adds a C-style array of one-byte data to the buffer.
-/// @param lhs The left-hand side RawBuffer.
-/// @tparam T The type of the array elements.
-/// @tparam N The size of the array.
-/// @param rawArray The array with data to be added.
-/// @return Reference to the modified RawBuffer object.
-template <typename T, std::size_t N>
-RawBuffer& operator+=(RawBuffer& lhs, T(& rawArray)[N]) requires OneByteData<T>
-{
-    lhs += std::span{ rawArray };
-    return lhs;
-}
-
-/// @brief Adds the contents of another RawBuffer to this buffer.
-/// @param lhs The left-hand side RawBuffer.
-/// @param rhs The right-hand side RawBuffer.
-/// @return Reference to the modified left-hand side RawBuffer object.
-inline RawBuffer& operator+=(RawBuffer& lhs, const RawBuffer& rhs)
-{
-    lhs += rhs.getInternalBuffer();
-    return lhs;
-}
-
-/// @brief Concatenates two RawBuffer objects.
-/// @param lhs The left-hand side RawBuffer.
-/// @param rhs The right-hand side RawBuffer.
-/// @return A new RawBuffer containing the concatenated data.
-inline RawBuffer operator+(const RawBuffer& lhs, const RawBuffer& rhs)
+/// @brief Concatenates two buffers without modifying either input.
+/// @param lhs The first buffer's contents.
+/// @param rhs The second buffer's contents.
+/// @return A new buffer containing lhs followed by rhs.
+constexpr RawBuffer operator+(const RawBuffer& lhs, const RawBuffer& rhs)
 {
     RawBuffer result;
-    result += lhs.getInternalBuffer();
-    result += rhs.getInternalBuffer();
+    result.append_range(std::views::concat(lhs, rhs));
     return result;
 }
 
-/// @brief Overload the operator<< for RawBuffer.
-/// @param os The output stream to write to.
-/// @param rawBuffer The RawBuffer object to be written.
-/// @return std::ostream& A reference to the output stream.
-inline std::ostream& operator<<(std::ostream& os, const RawBuffer& rawBuffer)
+
+/// @brief Formats RawBuffer values as uppercase hexadecimal bytes.
+/// The output has a `0x` prefix, tab-separated bytes, and a trailing newline.
+/// Only an empty format specifier is supported.
+template <>
+struct std::formatter<RawBuffer>
 {
-    for (auto data : rawBuffer.getInternalBuffer())
+    /// @brief Accepts only an empty format specification.
+    /// @param context The format-specification parsing context.
+    /// @return An iterator at the end of the accepted specification.
+    constexpr static auto parse(const std::format_parse_context& context)
     {
-        os << std::format("0x{:02X}\t", static_cast<unsigned int>(data));
+        const auto* const iter = context.begin();
+        if (iter != context.end() && *iter != '}') {
+            throw std::format_error("RawBuffer only supports the empty format spec");
+        }
+        return iter;
     }
-    os << '\n';
-    return os;
+
+    /// @brief Writes the buffer's bytes as uppercase hexadecimal text.
+    /// @param buffer The buffer to format.
+    /// @param context The output-formatting context.
+    /// @return An iterator past the formatted text.
+    static auto format(const RawBuffer& buffer, std::format_context& context)
+    {
+        auto output = context.out();
+        for (const auto byte : buffer) {
+            output = std::format_to(
+                output,
+                "0x{:02X}\t",
+                std::to_integer<unsigned>(byte));
+        }
+        return std::format_to(output, "\n");
+    }
+};
+
+/// @brief Writes a buffer's formatted representation to a stream.
+/// @param output_stream The destination stream.
+/// @param rawBuffer The buffer to write.
+/// @return A reference to the destination stream.
+inline std::ostream& operator<<(std::ostream& output_stream, const RawBuffer& rawBuffer)
+{
+    output_stream << std::format("{}", rawBuffer);
+    return output_stream;
 }
 
-/// @brief Define the to_string function for RawBuffer.
-/// @param rawBuffer The RawBuffer object to convert to string.
-/// @param header Optional header string to be included in the output.
-/// @return std::string A string representation of the RawBuffer object.
+/// @brief Returns a buffer's formatted representation as a string.
+/// @param rawBuffer The buffer to convert.
+/// @param header Optional non-empty text written before the buffer and a colon.
+/// @return The formatted string, including the formatter's trailing newline.
 inline std::string to_string(const RawBuffer& rawBuffer, const std::string& header = "")
 {
-    std::stringstream ss;
-    if (!header.empty())
-    {
-        ss << header << ":\n";
+    if (!header.empty()) {
+        return std::format("{}:\n{}", header, rawBuffer);
     }
-    ss << rawBuffer;
-    return ss.str();
+    return std::format("{}", rawBuffer);
 }
 
+#endif // RAWBUFFERPROJECT_INCLUDE_RAW_BUFFER_RAW_BUFFER_HPP
