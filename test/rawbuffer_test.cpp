@@ -222,6 +222,20 @@ namespace
         }), vectorOfChar));
     }
 
+    /// @brief Verifies constructing from and appending an empty byte range.
+    TEST_F(RawBufferFixture, HandlesEmptyRange)
+    {
+        const std::array<unsigned char, 0> emptyRange{};
+        const RawBuffer constructedBuffer(emptyRange);
+
+        EXPECT_TRUE(constructedBuffer.empty());
+
+        rawBuffer += std::byte{0xAB};
+        rawBuffer += emptyRange;
+
+        EXPECT_THAT(rawBuffer, ::testing::ElementsAre(std::byte{0xAB}));
+    }
+
     /// @brief Verifies appending from a non-const input-only range.
     TEST_F(RawBufferFixture, AppendsInputOnlyRange)
     {
@@ -371,6 +385,18 @@ namespace
         EXPECT_THAT(concatenatedBuffer, ::testing::ElementsAreArray(expectedBuffer));
     }
 
+    /// @brief Verifies concatenation when either or both buffers are empty.
+    TEST_F(RawBufferFixture, ConcatenatesWithEmptyBuffers)
+    {
+        const RawBuffer emptyBuffer;
+        RawBuffer populatedBuffer;
+        populatedBuffer += std::byte{0x12};
+
+        EXPECT_EQ(emptyBuffer + populatedBuffer, populatedBuffer);
+        EXPECT_EQ(populatedBuffer + emptyBuffer, populatedBuffer);
+        EXPECT_EQ(emptyBuffer + emptyBuffer, emptyBuffer);
+    }
+
     /// @brief Verifies range-based iteration over stored bytes.
     TEST_F(RawBufferFixture, IteratesWithRangeBasedForLoop)
     {
@@ -455,6 +481,12 @@ namespace
         EXPECT_EQ(actualOutput, expectedOutput);
     }
 
+    /// @brief Verifies string conversion of an empty buffer without a header.
+    TEST_F(RawBufferFixture, ConvertsEmptyBufferToStringWithoutHeader)
+    {
+        EXPECT_EQ(to_string(rawBuffer), "\n");
+    }
+
     /// @brief Verifies formatting a buffer with std::format.
     TEST_F(RawBufferFixture, FormatsBufferWithStdFormat)
     {
@@ -462,5 +494,13 @@ namespace
         rawBuffer += static_cast<std::byte>(0xAB);
 
         EXPECT_EQ(std::format("{}", rawBuffer), "0x01\t0xAB\t\n");
+    }
+
+    /// @brief Verifies that formatting rejects a non-empty runtime format specifier.
+    TEST_F(RawBufferFixture, RejectsUnsupportedFormatSpecifier)
+    {
+        EXPECT_THROW(
+            static_cast<void>(std::vformat("{:x}", std::make_format_args(rawBuffer))),
+            std::format_error);
     }
 } // namespace
