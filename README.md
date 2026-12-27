@@ -7,7 +7,7 @@
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
 [![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=sakcakoca_RawBufferProject&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=sakcakoca_RawBufferProject)
 
-RawBufferProject is a small C++26 header-only utility for storing and
+RawBufferProject is a small C++23 header-only utility for storing and
 combining raw byte data, such as data read from TCP, UDP, serial, CAN, or other
 binary interfaces.
 
