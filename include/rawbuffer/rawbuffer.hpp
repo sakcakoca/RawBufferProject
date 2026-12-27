@@ -29,15 +29,30 @@ concept OneByteRange = std::ranges::input_range<T>
 /// @brief Stores, appends, compares, and formats raw byte data.
 class RawBuffer
 {
+private:
+    using Storage = std::vector<std::byte>;
+    static constexpr std::size_t INITIAL_SIZE_OF_BUFFER = 128; ///< Capacity reserved by constructors.
+    Storage buffer; ///< Stored bytes.
+
 public:
-    /// @brief Storage type used internally by RawBuffer.
-    using InternalBufferType = std::vector<std::byte>;
     /// @brief Element type exposed by RawBuffer iterators.
     using value_type = std::byte;
+    /// @brief Type used for sizes and capacities.
+    using size_type = Storage::size_type;
+    /// @brief Type used for iterator differences.
+    using difference_type = Storage::difference_type;
+    /// @brief Mutable reference type.
+    using reference = Storage::reference;
+    /// @brief Read-only reference type.
+    using const_reference = Storage::const_reference;
+    /// @brief Mutable pointer type.
+    using pointer = Storage::pointer;
+    /// @brief Read-only pointer type.
+    using const_pointer = Storage::const_pointer;
     /// @brief Mutable iterator type.
-    using iterator = InternalBufferType::iterator;
+    using iterator = Storage::iterator;
     /// @brief Read-only iterator type.
-    using const_iterator = InternalBufferType::const_iterator;
+    using const_iterator = Storage::const_iterator;
 
     /// @brief Constructs an empty buffer with an initial capacity reservation.
     constexpr RawBuffer()
@@ -73,13 +88,13 @@ public:
     /// @brief Appends a range of one-byte data to the buffer.
     /// @tparam T The input range type.
     /// @param range The range whose elements are converted to std::byte and appended.
-    /// @pre The range must not alias the internal storage through a view. Passing this buffer itself is supported.
+    /// @pre The range must not refer to this buffer's storage. Passing this buffer itself is supported.
     template <typename T>
     constexpr void append_range(T&& range) requires OneByteRange<T>
     {
         if constexpr (std::is_same_v<std::remove_cvref_t<T>, RawBuffer>) {
             if (std::addressof(range) == this) {
-                const InternalBufferType snapshot(buffer);
+                const Storage snapshot(buffer);
                 buffer.append_range(snapshot);
                 return;
             }
@@ -97,25 +112,43 @@ public:
         buffer.clear();
     }
 
+    /// @brief Returns whether the buffer contains no bytes.
+    [[nodiscard]] constexpr bool empty() const
+    {
+        return buffer.empty();
+    }
+
     /// @brief Returns the number of stored bytes.
     /// @return The current number of bytes.
-    [[nodiscard]] constexpr std::size_t size() const
+    [[nodiscard]] constexpr size_type size() const
     {
         return buffer.size();
     }
 
+    /// @brief Reserves storage for at least the requested number of bytes.
+    /// @param new_capacity The minimum capacity to reserve.
+    constexpr void reserve(size_type new_capacity)
+    {
+        buffer.reserve(new_capacity);
+    }
+
     /// @brief Returns the buffer's allocated capacity.
     /// @return The number of bytes that can be stored without reallocation.
-    [[nodiscard]] constexpr std::size_t capacity() const
+    [[nodiscard]] constexpr size_type capacity() const
     {
         return buffer.capacity();
     }
 
-    /// @brief Provides read-only access to the underlying byte vector.
-    /// @return A constant reference to the internal vector.
-    [[nodiscard]] constexpr const InternalBufferType& getInternalBuffer() const
+    /// @brief Returns a pointer to the stored bytes.
+    [[nodiscard]] constexpr pointer data() noexcept
     {
-        return buffer;
+        return buffer.data();
+    }
+
+    /// @brief Returns a read-only pointer to the stored bytes.
+    [[nodiscard]] constexpr const_pointer data() const noexcept
+    {
+        return buffer.data();
     }
 
     /// @brief Returns an iterator to the first byte, preserving the object's constness.
@@ -134,10 +167,6 @@ public:
     /// @param other The buffer to compare with.
     /// @return The three-way comparison result.
     constexpr auto operator<=>(const RawBuffer& other) const = default;
-
-private:
-    static constexpr std::size_t INITIAL_SIZE_OF_BUFFER = 128; ///< Capacity reserved by constructors.
-    InternalBufferType buffer; ///< Stored bytes.
 };
 
 /// @brief Appends one byte to a buffer.
@@ -152,14 +181,14 @@ constexpr RawBuffer& operator+=(RawBuffer& lhs, OneByteData auto data)
 
 /// @brief Appends a range of one-byte values to a buffer.
 /// @param lhs The buffer to modify.
-/// @tparam ContainerT The input range type.
-/// @param container The range whose elements are appended.
+/// @tparam Range The input range type.
+/// @param range The range whose elements are appended.
 /// @return A reference to the modified buffer.
-template <typename ContainerT>
-constexpr RawBuffer& operator+=(RawBuffer& lhs, const ContainerT& container)
-    requires OneByteRange<const ContainerT&>
+template <typename Range>
+constexpr RawBuffer& operator+=(RawBuffer& lhs, Range&& range)
+    requires OneByteRange<Range>
 {
-    lhs.append_range(container);
+    lhs.append_range(std::forward<Range>(range));
     return lhs;
 }
 

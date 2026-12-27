@@ -16,7 +16,9 @@ binary interfaces.
 - Construct a buffer from one byte, a byte-sized container, or a C-style array.
 - Append bytes, containers, arrays, spans, or another `RawBuffer`.
 - Concatenate buffers with `operator+`.
-- Iterate over buffer contents and compare buffers.
+- Inspect contents through iterators or `data()`, query `empty()`, `size()`, and
+  `capacity()`, and reserve storage with `reserve()`.
+- Compare buffers.
 - Print bytes as hexadecimal or convert the buffer to a string.
 
 ## Usage

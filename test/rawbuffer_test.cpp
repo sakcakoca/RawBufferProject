@@ -6,7 +6,9 @@
 #include <format>
 #include <iostream>
 #include <random>
+#include <ranges>
 #include <span>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -81,6 +83,20 @@ namespace
     TEST_F(RawBufferFixture, StartsEmpty)
     {
         EXPECT_EQ(rawBuffer.size(), 0);
+        EXPECT_TRUE(rawBuffer.empty());
+    }
+
+    /// @brief Verifies reserving capacity and accessing the stored bytes through data().
+    TEST_F(RawBufferFixture, ReservesAndExposesData)
+    {
+        rawBuffer.reserve(256);
+        EXPECT_GE(rawBuffer.capacity(), 256);
+
+        rawBuffer.push_back(std::byte{0xAB});
+        EXPECT_EQ(rawBuffer.data()[0], std::byte{0xAB});
+
+        const RawBuffer& constBuffer = rawBuffer;
+        EXPECT_EQ(constBuffer.data()[0], std::byte{0xAB});
     }
 
     /// @brief Verifies construction from a std::byte value.
@@ -200,6 +216,20 @@ namespace
         EXPECT_THAT(rawBuffer, ::testing::Pointwise(::testing::Truly([](const auto& elements) {
             return std::get<0>(elements) == static_cast<RawBuffer::value_type>(std::get<1>(elements));
         }), vectorOfChar));
+    }
+
+    /// @brief Verifies appending from a non-const input-only range.
+    TEST_F(RawBufferFixture, AppendsInputOnlyRange)
+    {
+        std::istringstream input("abc");
+        auto characters = std::ranges::istream_view<char>(input);
+
+        rawBuffer += characters;
+
+        EXPECT_THAT(rawBuffer, ::testing::ElementsAre(
+            static_cast<std::byte>('a'),
+            static_cast<std::byte>('b'),
+            static_cast<std::byte>('c')));
     }
 
     /// @brief Verifies appending a std::array of chars.
@@ -330,7 +360,7 @@ namespace
         const RawBuffer concatenatedBuffer = buffer1 + buffer2;
 
         EXPECT_EQ(concatenatedBuffer.size(), size1 + size2);
-        RawBuffer::InternalBufferType expectedBuffer;
+        std::vector<std::byte> expectedBuffer;
         expectedBuffer.reserve(size1 + size2);
         expectedBuffer.insert(expectedBuffer.end(), buffer1.begin(), buffer1.end());
         expectedBuffer.insert(expectedBuffer.end(), buffer2.begin(), buffer2.end());
