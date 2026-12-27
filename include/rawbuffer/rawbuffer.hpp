@@ -170,7 +170,9 @@ constexpr RawBuffer& operator+=(RawBuffer& lhs, const ContainerT& container)
 constexpr RawBuffer operator+(const RawBuffer& lhs, const RawBuffer& rhs)
 {
     RawBuffer result;
-    result.append_range(std::views::concat(lhs, rhs));
+    // Use after migrating to C++26-> result.append_range(std::views::concat(lhs, rhs));
+    result.append_range(lhs);
+    result.append_range(rhs);
     return result;
 }
 
