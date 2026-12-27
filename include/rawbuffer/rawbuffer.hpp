@@ -188,7 +188,7 @@ struct std::formatter<RawBuffer>
     /// @return An iterator at the end of the accepted specification.
     constexpr static auto parse(const std::format_parse_context& context)
     {
-        const auto* const iter = context.begin();
+        const auto iter = context.begin();
         if (iter != context.end() && *iter != '}') {
             throw std::format_error("RawBuffer only supports the empty format spec");
         }
