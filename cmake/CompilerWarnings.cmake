@@ -12,8 +12,6 @@ include_guard(GLOBAL)
 
 function(set_project_warnings project_name)
 
-  option(WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-
   # ── MSVC ────────────────────────────────────────────────────────────────
   set(MSVC_WARNINGS
     /W4                 # High baseline warning level
@@ -83,9 +81,6 @@ function(set_project_warnings project_name)
     -Wextra-semi
     -Wzero-as-null-pointer-constant
     -Wdeprecated
-
-    # Disabled for C++23 compatibility
-    # -Wno-c++98-compat
   )
 
   # ── GCC (inherits Clang set + GCC-specific additions) ───────────────────
@@ -106,12 +101,8 @@ function(set_project_warnings project_name)
     -Wstack-usage=8192
   )
 
-  # ── -Werror handling ────────────────────────────────────────────────────
-  if(WARNINGS_AS_ERRORS)
-    list(APPEND MSVC_WARNINGS  /WX)
-    list(APPEND CLANG_WARNINGS -Werror)
-    list(APPEND GCC_WARNINGS   -Werror)
-  endif()
+  # Warnings-as-errors is controlled by CMAKE_COMPILE_WARNING_AS_ERROR in
+  # CMakePresets.json (disable for one run: cmake --compile-no-warning-as-error).
 
   # ── Pick the right set ─────────────────────────────────────────────────
   if(MSVC)

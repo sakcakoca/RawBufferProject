@@ -1,0 +1,28 @@
+# clang-format 19+ (C++23 syntax such as requires-clauses and deducing this).
+# Matches the existing code: 4-space indent, 120 columns, braces on their own
+# line for classes/functions/namespaces, attached braces for if/for/while.
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: Latest
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4          # `private:` / `public:` at the class's indentation
+NamespaceIndentation: All         # tests indent everything inside `namespace {`
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+PointerAlignment: Left            # `const std::byte* storage`
+BreakBeforeBinaryOperators: NonAssignment   # concepts start continuation lines with `&&`
+BreakTemplateDeclarations: Yes    # `template <...>` on its own line
+RequiresClausePosition: OwnLine
+IndentRequiresClause: true
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: All
+IncludeBlocks: Preserve           # keep: <std>, blank, <gtest>, blank, <rawbuffer>
+InsertNewlineAtEOF: true

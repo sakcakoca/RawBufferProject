@@ -1,7 +1,10 @@
 # StandardProjectSettings.cmake
 # ─────────────────────────────────────────────────────────────────────────────
 # Common project-wide compiler and build settings.
-# Include this AFTER cmake_minimum_required() but BEFORE project().
+# Include this AFTER cmake_minimum_required() but BEFORE project(), so the
+# build-type default is visible to the Conan install step.
+# Call enable_compiler_settings() and enable_ipo() AFTER project(), because
+# they need the compiler to be known.
 # ─────────────────────────────────────────────────────────────────────────────
 include_guard(GLOBAL)
 
@@ -13,34 +16,21 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 endif()
 
-message(STATUS "Compiler: ${CMAKE_CXX_COMPILER_ID}  Build type: ${CMAKE_BUILD_TYPE}")
+# -- Compiler-specific settings (call AFTER project()) ------------------------
+# Coloured diagnostics come from CMAKE_COLOR_DIAGNOSTICS in CMakePresets.json.
+function(enable_compiler_settings)
+  message(STATUS "Compiler: ${CMAKE_CXX_COMPILER_ID}  Build type: ${CMAKE_BUILD_TYPE}")
 
-# -- Coloured diagnostics (cached so users can turn it off) -------------------
-option(FORCE_COLORED_OUTPUT "Always produce coloured compiler diagnostics." ON)
-
-if(FORCE_COLORED_OUTPUT)
-  if(CMAKE_CXX_COMPILER_ID MATCHES ".*Clang")
-    add_compile_options(-fcolor-diagnostics)
-  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    add_compile_options(-fdiagnostics-color=always)
+  # MSVC conformance
+  if(MSVC)
+    # Report correct __cplusplus value (MSVC defaults to 199711L otherwise)
+    add_compile_options(/Zc:__cplusplus)
+    # Use UTF-8 source and execution character sets
+    add_compile_options(/utf-8)
+    # Conform to the standard regarding extern constexpr
+    add_compile_options(/Zc:externConstexpr)
   endif()
-endif()
-
-# -- MSVC conformance --------------------------------------------------------
-if(MSVC)
-  # Report correct __cplusplus value (MSVC defaults to 199711L otherwise)
-  add_compile_options(/Zc:__cplusplus)
-  # Use UTF-8 source and execution character sets
-  add_compile_options(/utf-8)
-  # Conform to the standard regarding extern constexpr
-  add_compile_options(/Zc:externConstexpr)
-  # Enable standard-conforming two-phase lookup
-  add_compile_options(/Zc:twoPhase-)
-  # Set the MSVC runtime library policy (CMake 3.15+)
-  if(POLICY CMP0091)
-    cmake_policy(SET CMP0091 NEW)
-  endif()
-endif()
+endfunction()
 
 # -- Inter-Procedural Optimisation (LTO) for Release builds -------------------
 # NOTE: This option is declared here but the actual check must happen

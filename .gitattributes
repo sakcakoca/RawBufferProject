@@ -1,0 +1,4 @@
+# Use LF line endings for all text files, in the repository and in the
+# working tree on every platform (including Windows). Binary files are
+# detected automatically and left untouched.
+* text=auto eol=lf

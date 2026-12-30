@@ -3,16 +3,21 @@
 # Runs `conan install` during CMake configure when needed.
 #
 # Behaviour
-#   1. If conan_toolchain.cmake already exists in CMAKE_BINARY_DIR the step
-#      is skipped (supports a manual `conan install` workflow).
-#   2. Set SKIP_CONAN_INSTALL=ON to always skip (e.g. in CI after a
-#      separate conan step).
+#   1. `conan install` runs on the first configure and again whenever
+#      conanfile.txt or any install argument (profiles, settings, build type,
+#      sanitizers, ...) changes. Otherwise it is skipped.
+#   2. Set SKIP_CONAN_INSTALL=ON to always skip (e.g. when running
+#      `conan install` manually or in a separate CI step).
 #
 # Environment variables (typically set by CMake presets):
 #   CONAN_HOST_PROFILE  - path to host profile   (default: "default")
 #   CONAN_BUILD_PROFILE - path to build profile   (default: "default")
 #   CONAN_SETTING_*     - optional host settings passed to Conan (-s:h)
 #   CONAN_CONF_*        - optional host conf values passed to Conan (--conf)
+#
+# CMake variables (set by CMake presets / StandardProjectSettings.cmake):
+#   CMAKE_CXX_STANDARD  - passed to Conan as compiler.cppstd
+#   CMAKE_BUILD_TYPE    - passed to Conan as build_type
 # ─────────────────────────────────────────────────────────────────────────────
 include_guard(GLOBAL)
 
@@ -26,8 +31,6 @@ set(_CONAN_TOOLCHAIN "${CMAKE_BINARY_DIR}/conan_toolchain.cmake")
 # ── Fast-path exits ─────────────────────────────────────────────────────────
 if(SKIP_CONAN_INSTALL)
   message(STATUS "[Conan] Skipping (SKIP_CONAN_INSTALL=ON)")
-elseif(EXISTS "${_CONAN_TOOLCHAIN}")
-  message(STATUS "[Conan] conan_toolchain.cmake exists — skipping install")
 else()
   # ── Verify Conan 2 ──────────────────────────────────────────────────────
   find_program(_CONAN_EXE NAMES conan)
@@ -64,9 +67,7 @@ else()
   if(DEFINED ENV{CONAN_SETTING_COMPILER_RUNTIME})
     list(APPEND _CONAN_HOST_SETTINGS "-s:h" "compiler.runtime=$ENV{CONAN_SETTING_COMPILER_RUNTIME}")
   endif()
-  if(DEFINED ENV{CONAN_SETTING_COMPILER_CPPSTD})
-    list(APPEND _CONAN_HOST_SETTINGS "-s:h" "compiler.cppstd=$ENV{CONAN_SETTING_COMPILER_CPPSTD}")
-  elseif(CMAKE_CXX_STANDARD)
+  if(CMAKE_CXX_STANDARD)
     list(APPEND _CONAN_HOST_SETTINGS "-s:h" "compiler.cppstd=${CMAKE_CXX_STANDARD}")
   endif()
 
@@ -85,6 +86,43 @@ else()
 
   get_conan_sanitizer_conf(_CONAN_SAN_CONF)
 
+  set(_CONAN_INSTALL_ARGS
+    install "${CMAKE_SOURCE_DIR}"
+    "--output-folder=${CMAKE_BINARY_DIR}"
+    --build=missing
+    "-pr:h" "${_HOST_PROFILE}"
+    "-pr:b" "${_BUILD_PROFILE}"
+    "-s:h"  "build_type=${CMAKE_BUILD_TYPE}"
+    ${_CONAN_HOST_SETTINGS}
+    ${_CONAN_HOST_CONF}
+    ${_CONAN_SAN_CONF}
+    # Do not generate CMakeUserPresets.json in the source dir: CMakePresets.json
+    # already defines every preset, and Conan's generated file would include
+    # colliding "conan-<build_type>" presets from each build directory.
+    "--conf=tools.cmake.cmaketoolchain:user_presets="
+  )
+
+  # ── Skip when nothing changed since the last install ───────────────────
+  # The signature covers conanfile.txt and every install argument.
+  set(_CONANFILE "${CMAKE_SOURCE_DIR}/conanfile.txt")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_CONANFILE}")
+  file(SHA256 "${_CONANFILE}" _CONANFILE_HASH)
+  string(SHA256 _CONAN_SIGNATURE "${_CONANFILE_HASH};${_CONAN_INSTALL_ARGS}")
+
+  set(_CONAN_STAMP "${CMAKE_BINARY_DIR}/conan_install.stamp")
+  set(_CONAN_OLD_SIGNATURE "")
+  if(EXISTS "${_CONAN_STAMP}")
+    file(READ "${_CONAN_STAMP}" _CONAN_OLD_SIGNATURE)
+  endif()
+
+  if(EXISTS "${_CONAN_TOOLCHAIN}" AND _CONAN_SIGNATURE STREQUAL _CONAN_OLD_SIGNATURE)
+    message(STATUS "[Conan] Dependencies up to date — skipping install")
+  else()
+    set(_CONAN_RUN_INSTALL ON)
+  endif()
+endif()
+
+if(_CONAN_RUN_INSTALL)
   execute_process(
     COMMAND "${_CONAN_EXE}" --version
     OUTPUT_VARIABLE _CONAN_VER_OUT
@@ -115,11 +153,6 @@ else()
     execute_process(COMMAND "${_CONAN_EXE}" profile detect --force)
   endif()
 
-  # ── Build type ─────────────────────────────────────────────────────────
-  if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release")
-  endif()
-
   message(STATUS "[Conan] Host profile : ${_HOST_PROFILE}")
   message(STATUS "[Conan] Build profile: ${_BUILD_PROFILE}")
   message(STATUS "[Conan] Build type   : ${CMAKE_BUILD_TYPE}")
@@ -132,20 +165,13 @@ else()
 
   # ── Run conan install ──────────────────────────────────────────────────
   execute_process(
-    COMMAND "${_CONAN_EXE}" install "${CMAKE_SOURCE_DIR}"
-      "--output-folder=${CMAKE_BINARY_DIR}"
-      --build=missing
-      "-pr:h" "${_HOST_PROFILE}"
-      "-pr:b" "${_BUILD_PROFILE}"
-      "-s:h"  "build_type=${CMAKE_BUILD_TYPE}"
-      ${_CONAN_HOST_SETTINGS}
-      ${_CONAN_HOST_CONF}
-      ${_CONAN_SAN_CONF}
+    COMMAND "${_CONAN_EXE}" ${_CONAN_INSTALL_ARGS}
     RESULT_VARIABLE _CONAN_RC
   )
   if(NOT _CONAN_RC EQUAL 0)
     message(FATAL_ERROR "[Conan] install failed (exit code ${_CONAN_RC})")
   endif()
+  file(WRITE "${_CONAN_STAMP}" "${_CONAN_SIGNATURE}")
 
   # ── Remove Conan-generated CMakeUserPresets.json ───────────────────────
   # Conan's CMakeToolchain generator creates a CMakeUserPresets.json in the
@@ -175,3 +201,4 @@ endif()
 
 # Clean up local variables
 unset(_CONAN_TOOLCHAIN)
+unset(_CONAN_RUN_INSTALL)

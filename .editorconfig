@@ -1,11 +1,19 @@
-[*.{c,c++,cc,cginc,compute,cp,cpp,cu,cuh,cxx,h,hh,hlsl,hlsli,hlslinc,hpp,hxx,inc,inl,ino,ipp,mpp,mq4,mq5,mqh,proto,tpp,usf,ush}]
-indent_style = tab
-indent_size = tab
-tab_width = 4
+# https://editorconfig.org
+root = true
 
-[*.{appxmanifest,axaml,axml,build,config,csproj,dbml,discomap,dtd,jsproj,lsproj,njsproj,nuspec,paml,proj,props,resw,resx,StyleCop,targets,tasks,vbproj,xaml,xamlx,xml,xoml,xsd}]
-indent_style = space
-indent_size = 2
-tab_width = 2
-
+# Defaults, including C/C++ sources.
 [*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# CMake, JSON (CMakePresets.json), YAML (CI), and shell scripts are written with 2 spaces.
+[{CMakeLists.txt,*.cmake,*.json,*.yml,*.yaml,*.sh}]
+indent_size = 2
+
+# Two trailing spaces are a line break in Markdown.
+[*.{md,MD}]
+trim_trailing_whitespace = false

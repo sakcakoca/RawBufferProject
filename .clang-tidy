@@ -27,4 +27,8 @@ Checks: '
 '
 
 # Only show warnings from project headers, not system/third-party headers.
-HeaderFilterRegex: '.*/include/.*'
+# [/\\] matches both '/' and Windows '\' path separators.
+HeaderFilterRegex: '.*[/\\]include[/\\].*'
+# Conan package headers also live in an 'include' folder; exclude the Conan
+# cache. Requires clang-tidy 19+.
+ExcludeHeaderFilterRegex: '.*[/\\]\.conan2[/\\].*'

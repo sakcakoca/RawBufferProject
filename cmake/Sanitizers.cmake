@@ -160,6 +160,14 @@ function(get_conan_sanitizer_conf out_var)
     message(STATUS "[Conan] Sanitizer flags: -fsanitize=${_san_joined}")
   endif()
 
+  # Conan ignores conf values when computing package IDs, so sanitized and
+  # plain builds would silently share the same dependency binaries.
+  # Make the flags part of the package ID so each variant gets its own binary.
+  if(_conf)
+    list(APPEND _conf
+      "--conf=tools.info.package_id:confs=[\"tools.build:cflags\",\"tools.build:cxxflags\",\"tools.build:exelinkflags\",\"tools.build:sharedlinkflags\"]")
+  endif()
+
   set(${out_var} "${_conf}" PARENT_SCOPE)
 endfunction()
 
@@ -175,13 +183,12 @@ function(enable_sanitizers target_name)
   _sanitizers_detect_compilers(_is_msvc _is_clang)
 
   if(_is_msvc)
-    # MSVC only supports /fsanitize=address
+    # MSVC only supports /fsanitize=address. Debug info and the removal of the
+    # incompatible /RTC checks come from CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
+    # and CMAKE_MSVC_RUNTIME_CHECKS in the win-msvc-debug-asan preset.
     if("address" IN_LIST _sanitizers)
       target_compile_options(${target_name} INTERFACE /fsanitize=address)
-      # MSVC ASan requires /Zi (debug info) and no /RTC (incompatible)
-      target_compile_options(${target_name} INTERFACE /Zi)
-      target_link_options(${target_name} INTERFACE /DEBUG)
-      message(STATUS "[Sanitizers] MSVC: /fsanitize=address /Zi")
+      message(STATUS "[Sanitizers] MSVC: /fsanitize=address")
     endif()
   else()
     list(JOIN _sanitizers "," _san_list)
@@ -212,10 +219,10 @@ function(enable_sanitizers_global)
   _sanitizers_detect_compilers(_is_msvc _is_clang)
 
   if(_is_msvc)
+    # See enable_sanitizers(): debug info and /RTC removal come from the preset.
     if("address" IN_LIST _sanitizers)
-      add_compile_options(/fsanitize=address /Zi)
-      add_link_options(/DEBUG)
-      message(STATUS "[Sanitizers] Global MSVC: /fsanitize=address /Zi")
+      add_compile_options(/fsanitize=address)
+      message(STATUS "[Sanitizers] Global MSVC: /fsanitize=address")
     endif()
   else()
     list(JOIN _sanitizers "," _san_list)

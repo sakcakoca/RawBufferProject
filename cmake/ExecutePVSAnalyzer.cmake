@@ -22,6 +22,7 @@ function(add_pvs_analysis_target)
   set(_compile_db   "${CMAKE_BINARY_DIR}/compile_commands.json")
   set(_report_log   "${CMAKE_BINARY_DIR}/pvs_report.log")
   set(_report_json  "${CMAKE_BINARY_DIR}/pvs_report.json")
+  set(_exclude_dir  "${PROJECT_SOURCE_DIR}/test")
 
   # Resolve the PVS-Studio licence path
   if(WIN32)
@@ -38,6 +39,7 @@ function(add_pvs_analysis_target)
       -f "${_compile_db}"
       -l "${_license}"
       -o "${_report_log}"
+      -e "${_exclude_dir}"
       -j2
     # Step 2 — convert log to JSON
     COMMAND "${PVS_LOG_CONVERTER_EXECUTABLE}"

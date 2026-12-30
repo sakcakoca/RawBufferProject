@@ -1,12 +1,15 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # GitHub Actions CI — full cross-platform build & test matrix
 #
+# Every build/test job runs a CMake workflow preset (configure + build + test):
+#   cmake --workflow --preset <name>
+#
 # Stages:
 #   1. test          — plain tests (no sanitizers, all platforms)
 #   2. valgrind      — plain debug builds + ctest memcheck (Linux only)
-#   3. leaks         — plain debug builds + leaks check (macOS only)
+#   3. leaks         — debug builds with `leaks` as CMAKE_TEST_LAUNCHER (macOS only)
 #   4. sanitizers    — sanitizer-enabled tests (platform-dependent)
-#   5. static-analysis — PVS-Studio + cppcheck + SonarCloud (Linux only)
+#   5. static-analysis — PVS-Studio + cppcheck + Sonar C++ (Linux only)
 # ─────────────────────────────────────────────────────────────────────────────
 name: CI
 
@@ -32,18 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: linux-gcc
-            configure: linux-gcc-debug
-            build: linux-gcc-debug
-            test: linux-gcc-test
+          - preset: linux-gcc-debug
             compiler: gcc
-          - preset: linux-clang
-            configure: linux-clang-debug
-            build: linux-clang-debug
-            test: linux-clang-test
+          - preset: linux-clang-debug
             compiler: clang
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install compiler toolchain
         run: |
           sudo apt-get update
@@ -58,18 +56,15 @@ jobs:
         run: |
           pip install conan
           conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   test-linux-coverage:
     name: "Coverage · linux-gcc"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install system packages
         run: |
           sudo apt-get update
@@ -79,17 +74,12 @@ jobs:
         run: |
           pip install conan
           conan profile detect
-      - name: Configure
-        run: cmake --preset linux-gcc-debug -DENABLE_COVERAGE=ON
-      - name: Build
-        run: cmake --build --preset linux-gcc-debug
-      - name: Reset coverage counters
-        run: find build/linux-gcc-debug -name '*.gcda' -delete
-      - name: Test
-        run: ctest --preset linux-gcc-test
+      - name: Configure, build and test
+        run: cmake --workflow --preset linux-gcc-debug-coverage
       - name: Generate coverage HTML report
         run: |
-          COVERAGE_DIR=build/linux-gcc-debug/coverage
+          BUILD_DIR=build/linux-gcc-debug-coverage
+          COVERAGE_DIR=$BUILD_DIR/coverage
           ROOT_DIR=$(pwd)
           RAW_COVERAGE_INFO="$COVERAGE_DIR/coverage.raw.info"
           FILTERED_COVERAGE_INFO="$COVERAGE_DIR/coverage.info"
@@ -101,8 +91,8 @@ jobs:
           "$GCOV_TOOL" --version | head -n 1
 
           echo "Capturing coverage data with lcov..."
-          lcov --capture --directory build/linux-gcc-debug --gcov-tool "$GCOV_TOOL" --ignore-errors mismatch --ignore-errors inconsistent,inconsistent --output-file "$RAW_COVERAGE_INFO"
-          
+          lcov --capture --directory "$BUILD_DIR" --gcov-tool "$GCOV_TOOL" --ignore-errors mismatch --ignore-errors inconsistent,inconsistent --output-file "$RAW_COVERAGE_INFO"
+
           echo "Filtering coverage data to include only project source files..."
           lcov --ignore-errors unused --extract "$RAW_COVERAGE_INFO" "$ROOT_DIR/include/*" --output-file "$FILTERED_COVERAGE_INFO"
 
@@ -112,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-html-linux-gcc-${{ github.run_number }}
-          path: build/linux-gcc-debug/coverage/html
+          path: build/linux-gcc-debug-coverage/coverage/html
           if-no-files-found: error
           retention-days: 14
 
@@ -121,6 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install system packages
         run: |
           sudo apt-get update
@@ -149,33 +140,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: macos-gcc
-            configure: macos-gcc-debug
-            build: macos-gcc-debug
-            test: macos-gcc-test
+          - preset: macos-gcc-debug
             brew_packages: gcc ninja cmake conan
-          - preset: macos-clang
-            configure: macos-clang-debug
-            build: macos-clang-debug
-            test: macos-clang-test
+          - preset: macos-clang-debug
             brew_packages: llvm ninja cmake conan
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode (runner default)
-        run: |
-          sudo xcode-select -s "$(xcode-select -p)"
-          xcodebuild -version
       - name: Install Homebrew packages
         run: brew install ${{ matrix.brew_packages }}
       - name: Detect Conan
-        run: |
-          conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }} -DCMAKE_OSX_SYSROOT=$(xcrun --show-sdk-path)
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
+        run: conan profile detect
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   test-windows-msys2:
     name: "Test · ${{ matrix.preset }}"
@@ -184,44 +160,38 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: win-msys2-gcc
-            configure: win-msys2-gcc-debug
-            build: win-msys2-gcc-debug
-            test: win-msys2-gcc-test
+          - preset: win-msys2-gcc-debug
             msystem: MINGW64
-            msys_packages: mingw-w64-x86_64-gcc mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake mingw-w64-x86_64-python-pip
-          - preset: win-msys2-clang-libstdc++
-            configure: win-msys2-clang-libstdc++-debug
-            build: win-msys2-clang-libstdc++-debug
-            test: win-msys2-clang-libstdc++-test
+            msys_packages: mingw-w64-x86_64-gcc mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake
+          - preset: win-msys2-clang-libstdc++-debug
             msystem: MINGW64
-            msys_packages: mingw-w64-x86_64-clang mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake mingw-w64-x86_64-python-pip
-          - preset: win-msys2-clang
-            configure: win-msys2-clang-debug
-            build: win-msys2-clang-debug
-            test: win-msys2-clang-test
+            msys_packages: mingw-w64-x86_64-clang mingw-w64-x86_64-ninja mingw-w64-x86_64-cmake
+          - preset: win-msys2-clang-debug
             msystem: CLANG64
-            msys_packages: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-ninja mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-python-pip mingw-w64-clang-x86_64-toolchain
+            msys_packages: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-ninja mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-toolchain
     defaults:
       run:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+      # MSYS2 no longer ships Python for MINGW64, so Conan is installed with the
+      # runner's native Windows Python and reached via path-type: inherit.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install Conan (Windows Python)
+        shell: pwsh
+        run: python -m pip install conan
       - uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
           install: ${{ matrix.msys_packages }}
           update: true
-      - name: Install Conan
-        run: |
-          pip install conan
-          conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
+          path-type: inherit
+      - name: Detect Conan profile
+        run: conan profile detect
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   test-windows-msvc:
     name: "Test · win-msvc"
@@ -236,12 +206,10 @@ jobs:
           conan profile detect
       - name: Configure (Developer Command Prompt)
         uses: ilammy/msvc-dev-cmd@v1
-      - name: Configure
-        run: cmake --preset win-msvc-debug
-      - name: Build
-        run: cmake --build --preset win-msvc-debug
-      - name: Test
-        run: ctest --preset win-msvc-test
+      # After msvc-dev-cmd so CMake 4.x takes precedence over the CMake bundled with Visual Studio
+      - uses: lukka/get-cmake@latest
+      - name: Configure, build and test
+        run: cmake --workflow --preset win-msvc-debug
 
   # ───────────────────────────────────────────────────────────────────────────
   # Stage 2: Valgrind memcheck (Linux only, no sanitizers)
@@ -254,16 +222,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: linux-gcc
-            configure: linux-gcc-debug
-            build: linux-gcc-debug
+          - preset: linux-gcc-debug
             compiler: gcc
-          - preset: linux-clang
-            configure: linux-clang-debug
-            build: linux-clang-debug
+          - preset: linux-clang-debug
             compiler: clang
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install system packages and compiler toolchain
         run: |
           sudo apt-get update
@@ -279,14 +244,15 @@ jobs:
           pip install conan
           conan profile detect
       - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
+        run: cmake --preset ${{ matrix.preset }}
       - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
+        run: cmake --build --preset ${{ matrix.preset }}
       - name: Valgrind memcheck
-        run: ctest --test-dir build/${{ matrix.configure }} -T memcheck --output-on-failure
+        run: ctest --test-dir build/${{ matrix.preset }} -T memcheck --output-on-failure
 
   # ───────────────────────────────────────────────────────────────────────────
-  # Stage 3: Leaks memcheck (MacOS only, no sanitizers)
+  # Stage 3: Leaks memcheck (macOS only, no sanitizers)
+  # The *-leaks presets set CMAKE_TEST_LAUNCHER to `leaks --atExit --`.
   # ───────────────────────────────────────────────────────────────────────────
   leaks-macos:
     name: "Leaks · ${{ matrix.preset }}"
@@ -296,40 +262,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: macos-gcc
-            configure: macos-gcc-debug
-            build: macos-gcc-debug
+          - preset: macos-gcc-debug-leaks
             brew_packages: gcc ninja cmake conan
-          - preset: macos-clang
-            configure: macos-clang-debug
-            build: macos-clang-debug
+          - preset: macos-clang-debug-leaks
             brew_packages: llvm ninja cmake conan
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode (runner default)
-        run: |
-          sudo xcode-select -s "$(xcode-select -p)"
-          xcodebuild -version
       - name: Install Homebrew packages
         run: brew install ${{ matrix.brew_packages }}
-      - name: Install Conan
-        run: |
-          conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }} -DCMAKE_OSX_SYSROOT=$(xcrun --show-sdk-path)
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Leaks check
-        run: |
-          TEST_EXE_NAME=$(python3 .github/workflows/resolve_test_executable.py)
-          echo "Resolved test executable: $TEST_EXE_NAME"
-          MallocStackLogging=1 leaks --atExit -- "./build/${{ matrix.configure }}/test/${TEST_EXE_NAME}"
+      - name: Detect Conan
+        run: conan profile detect
+      - name: Configure, build and test under leaks
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   # ───────────────────────────────────────────────────────────────────────────
   # Stage 4: Sanitizer tests
   # ───────────────────────────────────────────────────────────────────────────
   sanitizers-linux:
-    name: "Sanitizer · ${{ matrix.test }}"
+    name: "Sanitizer · ${{ matrix.preset }}"
     needs: test-linux
     runs-on: ubuntu-latest
     strategy:
@@ -337,33 +287,22 @@ jobs:
       matrix:
         include:
           # GCC sanitizers
-          - configure: linux-gcc-debug-asan
-            build: linux-gcc-debug-asan
-            test: linux-gcc-test-asan
+          - preset: linux-gcc-debug-asan
             compiler: gcc
-          - configure: linux-gcc-debug-tsan
-            build: linux-gcc-debug-tsan
-            test: linux-gcc-test-tsan
+          - preset: linux-gcc-debug-tsan
             compiler: gcc
-          - configure: linux-gcc-debug-lsan
-            build: linux-gcc-debug-lsan
-            test: linux-gcc-test-lsan
+          - preset: linux-gcc-debug-lsan
             compiler: gcc
           # Clang sanitizers
-          - configure: linux-clang-debug-asan
-            build: linux-clang-debug-asan
-            test: linux-clang-test-asan
+          - preset: linux-clang-debug-asan
             compiler: clang
-          - configure: linux-clang-debug-tsan
-            build: linux-clang-debug-tsan
-            test: linux-clang-test-tsan
+          - preset: linux-clang-debug-tsan
             compiler: clang
-          - configure: linux-clang-debug-lsan
-            build: linux-clang-debug-lsan
-            test: linux-clang-test-lsan
+          - preset: linux-clang-debug-lsan
             compiler: clang
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install compiler toolchain
         run: |
           sudo apt-get update
@@ -378,61 +317,30 @@ jobs:
         run: |
           pip install conan
           conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
-
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   sanitizers-macos:
-    name: "Sanitizer · ${{ matrix.test }}"
+    name: "Sanitizer · ${{ matrix.preset }}"
     needs: test-macos
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - configure: macos-clang-debug-asan
-            build: macos-clang-debug-asan
-            test: macos-clang-test-asan
-            brew_packages: llvm ninja cmake conan
-          - configure: macos-clang-debug-tsan
-            build: macos-clang-debug-tsan
-            test: macos-clang-test-tsan
-            brew_packages: llvm ninja cmake conan
+        preset: [macos-clang-debug-asan, macos-clang-debug-tsan]
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode (runner default)
-        run: |
-          sudo xcode-select -s "$(xcode-select -p)"
-          xcodebuild -version
       - name: Install Homebrew packages
-        run: brew install ${{ matrix.brew_packages }}
-      - name: Install Conan
-        run: |
-          conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }} -DCMAKE_OSX_SYSROOT=$(xcrun --show-sdk-path)
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
+        run: brew install llvm ninja cmake conan
+      - name: Detect Conan
+        run: conan profile detect
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   sanitizers-windows-msys2:
-    name: "Sanitizer · ${{ matrix.test }}"
+    name: "Sanitizer · win-msys2-clang-debug-asan"
     needs: test-windows-msys2
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - configure: win-msys2-clang-debug-asan
-            build: win-msys2-clang-debug-asan
-            test: win-msys2-clang-test-asan
-            msystem: CLANG64
-            msys_packages: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-ninja mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-python-pip mingw-w64-clang-x86_64-toolchain
     defaults:
       run:
         shell: msys2 {0}
@@ -440,22 +348,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: ${{ matrix.msystem }}
-          install: ${{ matrix.msys_packages }}
+          msystem: CLANG64
+          install: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-ninja mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-python-pip mingw-w64-clang-x86_64-toolchain
           update: true
       - name: Install Conan
         run: |
           pip install conan
           conan profile detect
-      - name: Configure
-        run: cmake --preset ${{ matrix.configure }}
-      - name: Build
-        run: cmake --build --preset ${{ matrix.build }}
-      - name: Test
-        run: ctest --preset ${{ matrix.test }}
+      - name: Configure, build and test
+        run: cmake --workflow --preset win-msys2-clang-debug-asan
 
   sanitizers-windows-msvc:
-    name: "Sanitizer · win-msvc-test-asan"
+    name: "Sanitizer · win-msvc-debug-asan"
     needs: test-windows-msvc
     runs-on: windows-latest
     steps:
@@ -467,12 +371,10 @@ jobs:
           pip install conan
           conan profile detect
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: Configure
-        run: cmake --preset win-msvc-debug-asan
-      - name: Build
-        run: cmake --build --preset win-msvc-debug-asan
-      - name: Test
-        run: ctest --preset win-msvc-test-asan
+      # After msvc-dev-cmd so CMake 4.x takes precedence over the CMake bundled with Visual Studio
+      - uses: lukka/get-cmake@latest
+      - name: Configure, build and test
+        run: cmake --workflow --preset win-msvc-debug-asan
 
   # ───────────────────────────────────────────────────────────────────────────
   # Stage 5: Static analysis (Linux only)
@@ -483,6 +385,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: lukka/get-cmake@latest
       - name: Install system packages
         run: |
           sudo apt-get update
@@ -570,6 +473,9 @@ jobs:
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: lukka/get-cmake@latest
+        if: steps.pvs-license.outputs.skip != 'true'
 
       - name: Install system packages
         if: steps.pvs-license.outputs.skip != 'true'
@@ -673,19 +579,27 @@ jobs:
   static-analysis-sonar-linux:
     name: "Static Analysis · SonarCloud"
     needs: [test-linux, test-linux-coverage]
+    # Secrets are not available to pull requests from forks.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      BUILD_WRAPPER_OUT_DIR: build/linux-gcc-debug/static-analysis/sonar/build-wrapper
+      BUILD_WRAPPER_OUT_DIR: build/linux-gcc-debug-coverage/static-analysis/sonar/build-wrapper
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: lukka/get-cmake@latest
 
       - name: Prepare Sonar build prerequisites
         run: |
-          mkdir -p build/linux-gcc-debug/static-analysis/sonar
+          mkdir -p build/linux-gcc-debug-coverage/static-analysis/sonar
+
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "SONAR_TOKEN is not set; skipping Sonar." > build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-skipped.txt
+            exit 0
+          fi
+
           sudo apt-get update
           sudo apt-get install -y ninja-build gcovr wget gnupg lsb-release software-properties-common
 
@@ -694,34 +608,79 @@ jobs:
           pip install conan
           conan profile detect
 
-          cmake --preset linux-gcc-debug -DENABLE_COVERAGE=ON
+          cmake --preset linux-gcc-debug-coverage
 
       - name: Install Build Wrapper
         uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6
 
-      - name: Build with Sonar Build Wrapper
+      - name: Run Build Wrapper
         run: |
           build-wrapper-linux-x86-64 --out-dir "${{ env.BUILD_WRAPPER_OUT_DIR }}" \
-            cmake --build --preset linux-gcc-debug --target all
-          cp build/linux-gcc-debug/compile_commands.json "${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json"
+            cmake --build --preset linux-gcc-debug-coverage --target all
+
+          # Keep a compile_commands copy next to build-wrapper data for easier debugging.
+          cp build/linux-gcc-debug-coverage/compile_commands.json "${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json"
 
       - name: Run tests for coverage
         run: |
-          find build/linux-gcc-debug -name '*.gcda' -delete
-          ctest --preset linux-gcc-test
+          ctest --preset linux-gcc-debug-coverage
 
       - name: Generate Sonar coverage report
         run: |
+          mkdir -p build/linux-gcc-debug-coverage/static-analysis/sonar
           gcovr \
             --root "$(pwd)" \
             --filter "$(pwd)/include" \
             --gcov-executable gcov \
-            --sonarqube build/linux-gcc-debug/static-analysis/sonar/sonar-coverage.xml \
-            build/linux-gcc-debug
+            --sonarqube build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-coverage.xml \
+            build/linux-gcc-debug-coverage
 
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
+          # CFamily now consumes the compilation database generated by build-wrapper.
           args: >
             --define sonar.cfamily.compile-commands=${{ env.BUILD_WRAPPER_OUT_DIR }}/compile_commands.json
-            --define sonar.coverageReportPaths=build/linux-gcc-debug/static-analysis/sonar/sonar-coverage.xml
+            --define sonar.coverageReportPaths=build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-coverage.xml
+
+      - name: Build human-readable Sonar report
+        run: |
+          mkdir -p build/linux-gcc-debug-coverage/static-analysis/sonar
+          SONAR_REPORT=build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-summary.txt
+
+          if [ -f build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-skipped.txt ]; then
+            cat build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-skipped.txt > "$SONAR_REPORT"
+            exit 0
+          fi
+
+          if [ -f .scannerwork/report-task.txt ]; then
+            cat .scannerwork/report-task.txt >> "$SONAR_REPORT"
+          else
+            echo "report-task.txt not found; check Sonar action logs." >> "$SONAR_REPORT"
+          fi
+
+      - name: Print Sonar summary to job output
+        run: |
+          SONAR_REPORT=build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-summary.txt
+          echo "--- Sonar summary artifact content ---"
+          cat "$SONAR_REPORT"
+
+          {
+            echo "## SonarCloud summary"
+            echo "- Artifact: static-analysis-sonar-${{ github.run_number }}"
+            echo "- File: build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-summary.txt"
+            echo ""
+            echo "\`report-task.txt\` includes the Sonar dashboard URL and CE task URL."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Sonar artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-sonar-${{ github.run_number }}
+          path: |
+            build/linux-gcc-debug-coverage/static-analysis/sonar
+            .scannerwork/report-task.txt
+          if-no-files-found: ignore
+          retention-days: 14
