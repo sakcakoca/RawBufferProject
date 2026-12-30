@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <ostream>
 #include <ranges>
 #include <sstream>
 #include <string>
