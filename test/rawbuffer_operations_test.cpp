@@ -299,10 +299,25 @@ namespace
         EXPECT_LT(bufferOf(0x01, 0xFF), bufferOf(0x02)) << "the first differing byte must decide, not the length";
     }
 
+    /// @brief Verifies that the first differing byte also decides when the left buffer is greater.
+    TEST(RawBufferComparison, WhenFirstDifferingByteIsGreaterThenBufferIsGreater)
+    {
+        EXPECT_GT(bufferOf(0x80), bufferOf(0x7F)) << "bytes must compare as unsigned values";
+        EXPECT_GT(bufferOf(0x02), bufferOf(0x01, 0xFF)) << "the first differing byte must decide, not the length";
+        EXPECT_TRUE(std::is_gt(bufferOf(0x02) <=> bufferOf(0x01)));
+    }
+
     /// @brief Verifies that a buffer that is a prefix of another compares less.
     TEST(RawBufferComparison, GivenPrefixWhenComparedThenShorterBufferIsLess)
     {
         EXPECT_LT(bufferOf(0x01), bufferOf(0x01, 0x00));
         EXPECT_LT(RawBuffer{}, bufferOf(0x00));
+    }
+
+    /// @brief Verifies that a buffer that has another as its prefix compares greater.
+    TEST(RawBufferComparison, GivenPrefixWhenComparedThenLongerBufferIsGreater)
+    {
+        EXPECT_GT(bufferOf(0x01, 0x00), bufferOf(0x01));
+        EXPECT_GT(bufferOf(0x00), RawBuffer{});
     }
 } // namespace

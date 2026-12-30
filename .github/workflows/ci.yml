@@ -632,6 +632,7 @@ jobs:
             --root "$(pwd)" \
             --filter "$(pwd)/include" \
             --gcov-executable gcov \
+            --exclude-throw-branches \
             --sonarqube build/linux-gcc-debug-coverage/static-analysis/sonar/sonar-coverage.xml \
             build/linux-gcc-debug-coverage
 
